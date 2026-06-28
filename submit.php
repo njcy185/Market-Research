@@ -542,7 +542,7 @@ try {
         <div class="success-box">
             <div class="success-icon">&#10003;</div>
             <h2>提交成功</h2>
-            <p>感谢您的参与！我们的工作人员将在24小时内与您联系。</p>
+            <p>感谢您的参与！我们的工作人员将在24小时内审核完成。</p>
             <a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;margin-top:20px;">返回首页</a>
         </div>
     </div>

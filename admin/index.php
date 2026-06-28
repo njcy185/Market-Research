@@ -56,14 +56,8 @@ $ratingSummary = $ratingStmt->fetchAll();
 $budgetStmt = $pdo->query('SELECT budget, COUNT(*) AS count FROM survey_responses GROUP BY budget ORDER BY count DESC');
 $budgetSummary = $budgetStmt->fetchAll();
 
-// 最近30天趋势
-$dailyStmt = $pdo->query("SELECT DATE(created_at) AS d, COUNT(*) AS cnt FROM survey_responses WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY DATE(created_at) ORDER BY d ASC");
-$dailyData = $dailyStmt->fetchAll();
-$dailyLabels = json_encode(array_map(fn($r) => $r['d'], $dailyData));
-$dailyCounts = json_encode(array_map(fn($r) => (int)$r['cnt'], $dailyData));
-
-// 最近5条 — JOIN 获取实际填写的用户信息
-$recentStmt = $pdo->query('SELECT r.id, r.name, r.company, r.industry, r.created_at, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT 5');
+// 最近5条 — JOIN 获取实际填写的用户信息和问卷名称
+$recentStmt = $pdo->query('SELECT r.id, r.name, r.company, r.industry, r.created_at, r.questionnaire_id, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT 5');
 $recentResponses = $recentStmt->fetchAll();
 
 // 问卷 ID -> 标题 映射
@@ -81,29 +75,29 @@ require __DIR__ . '/sidebar.php';
 
 <!-- 指标卡片 -->
 <div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#e8f0fe;color:#1a73e8;">📝</div>
+    <div class="stat-card stat-card-blue">
+        <div class="stat-icon">📝</div>
         <div class="stat-info">
             <div class="stat-value"><?php echo $totalCount; ?></div>
             <div class="stat-label">总提交数</div>
         </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#e6f4ea;color:#1e8e3e;">📅</div>
+    <div class="stat-card stat-card-green">
+        <div class="stat-icon">📅</div>
         <div class="stat-info">
             <div class="stat-value"><?php echo $todayCount; ?></div>
             <div class="stat-label">今日新增</div>
         </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#fef7e0;color:#e37400;">📈</div>
+    <div class="stat-card stat-card-orange">
+        <div class="stat-icon">📈</div>
         <div class="stat-info">
             <div class="stat-value"><?php echo $weekCount; ?></div>
             <div class="stat-label">近7天提交</div>
         </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#fce8e6;color:#c5221f;">📋</div>
+    <div class="stat-card stat-card-red">
+        <div class="stat-icon">📋</div>
         <div class="stat-info">
             <div class="stat-value"><?php echo $qnrCount; ?></div>
             <div class="stat-label">问卷总数</div>
@@ -112,7 +106,7 @@ require __DIR__ . '/sidebar.php';
 </div>
 
 <div class="dashboard-grid">
-    <!-- 左侧：提醒 + 图表 -->
+    <!-- 左侧：提醒 -->
     <div class="dashboard-col-left">
         <!-- 当前问卷提示 -->
         <div class="dashboard-card">
@@ -122,41 +116,48 @@ require __DIR__ . '/sidebar.php';
             </div>
             <div class="card-body">
                 <p class="current-qnr"><?php echo htmlspecialchars($activeQnrTitle); ?></p>
-                <a href="../index.php" target="_blank" class="card-link">预览前端 →</a>
-            </div>
-        </div>
-
-        <!-- 提交趋势图 -->
-        <div class="dashboard-card">
-            <div class="card-header">
-                <h3>📈 近30天提交趋势</h3>
-            </div>
-            <div class="card-body">
-                <canvas id="dashboardTrendChart" height="220"></canvas>
+                <p class="current-qnr-sub">已收到 <?php echo $totalCount; ?> 份提交，今日 <?php echo $todayCount; ?> 份</p>
+                <div class="current-qnr-actions">
+                    <a href="../index.php" target="_blank" class="card-link">👁 预览前端</a>
+                    <a href="admin_export.php?format=excel" class="card-link card-link-outline">📊 导出 Excel</a>
+                    <a href="admin_charts.php" class="card-link card-link-outline">📈 数据分析</a>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- 右侧：最近提交 + 分布 -->
+    <!-- 右侧：最近提交 -->
     <div class="dashboard-col-right">
         <!-- 最近提交 -->
         <div class="dashboard-card">
             <div class="card-header">
                 <h3>🕐 最近提交</h3>
             </div>
-            <div class="card-body recent-list">
+            <div class="card-body" style="padding:0;">
                 <?php if (empty($recentResponses)): ?>
-                    <div class="empty-text">暂无提交记录</div>
+                    <div class="empty-text" style="padding:20px;">暂无提交记录</div>
                 <?php else: ?>
-                    <?php foreach ($recentResponses as $r): ?>
-                        <div class="recent-item">
-                            <div class="recent-info">
-                                <strong><?php echo htmlspecialchars($r['name'] ?: ($r['user_name'] ?: '—')); ?></strong>
-                                <span><?php echo htmlspecialchars($r['company'] ?: $r['industry'] ?: '-'); ?></span>
-                            </div>
-                            <div class="recent-time"><?php echo date('m-d H:i', strtotime($r['created_at'])); ?></div>
+                    <div class="recent-table">
+                        <div class="recent-header">
+                            <span class="recent-col-qnr">问卷名称</span>
+                            <span class="recent-col-user">提交人</span>
+                            <span class="recent-col-time">提交时间</span>
                         </div>
-                    <?php endforeach; ?>
+                        <?php foreach ($recentResponses as $r): 
+                            $rQnrTitle = '';
+                            if (!empty($r['questionnaire_id']) && isset($qnrMap[$r['questionnaire_id']])) {
+                                $rQnrTitle = htmlspecialchars($qnrMap[$r['questionnaire_id']]);
+                            }
+                            $submitter = htmlspecialchars($r['name'] ?: ($r['user_name'] ?: '—'));
+                            $submitTime = date('Y-m-d H:i:s', strtotime($r['created_at']));
+                        ?>
+                        <div class="recent-row">
+                            <span class="recent-col-qnr" title="<?php echo $rQnrTitle; ?>"><?php echo $rQnrTitle ?: '—'; ?></span>
+                            <span class="recent-col-user"><?php echo $submitter; ?></span>
+                            <span class="recent-col-time"><?php echo $submitTime; ?></span>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
                 <?php endif; ?>
             </div>
         </div>
@@ -303,35 +304,7 @@ require __DIR__ . '/sidebar.php';
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
 <script src="../script.js"></script>
-<script>
-new Chart(document.getElementById('dashboardTrendChart'), {
-    type: 'line',
-    data: {
-        labels: <?php echo $dailyLabels; ?>,
-        datasets: [{
-            label: '提交数量',
-            data: <?php echo $dailyCounts; ?>,
-            borderColor: '#1a73e8',
-            backgroundColor: 'rgba(26,115,232,0.06)',
-            fill: true,
-            tension: 0.35,
-            pointRadius: 2,
-            pointHoverRadius: 5,
-            borderWidth: 2,
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-            x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 11 } } },
-            y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11 } }, grid: { color: '#f0f0f0' } }
-        }
-    }
-});
-</script>
 
 <?php require __DIR__ . '/sidebar_close.php'; ?>
