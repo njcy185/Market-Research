@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($username === '' || $password === '') {
         $error = '请输入用户名和密码';
     } elseif (verifySiteUser($pdo, $username, $password)) {
+        session_regenerate_id(true);
         $_SESSION['site_user_logged'] = true;
         $_SESSION['site_username'] = $username;
         $user = getSiteUserByUsername($pdo, $username);

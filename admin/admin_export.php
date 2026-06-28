@@ -84,17 +84,17 @@ function exportCsv(array $data): void
     foreach ($data as $row) {
         fputcsv($output, [
             $row['id'],
-            $row['questionnaire'],
-            $row['name'],
-            $row['phone'],
-            $row['email'],
-            $row['company'],
-            $row['industry'],
-            $row['budget'],
-            $row['need'],
-            $row['rating'],
-            $row['source'],
-            $row['extra_data'],
+            csvEscape($row['questionnaire']),
+            csvEscape($row['name']),
+            csvEscape($row['phone']),
+            csvEscape($row['email']),
+            csvEscape($row['company']),
+            csvEscape($row['industry']),
+            csvEscape($row['budget']),
+            csvEscape($row['need']),
+            csvEscape($row['rating']),
+            csvEscape($row['source']),
+            csvEscape($row['extra_data']),
             $row['created_at'],
         ]);
     }

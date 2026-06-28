@@ -7,6 +7,13 @@ require_once __DIR__ . '/config.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+// 登录校验
+if (!isSiteUserLogged()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => '请先登录']);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => '请求方式错误']);
     exit;
@@ -15,6 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $questionnaireId = isset($_POST['questionnaire_id']) ? (int)$_POST['questionnaire_id'] : 0;
 $assignmentId    = isset($_POST['assignment_id']) ? (int)$_POST['assignment_id'] : 0;
 $draftId         = isset($_POST['draft_id']) ? (int)$_POST['draft_id'] : 0;
+
+// 检查问卷是否已启用（未启用不允许保存草稿）
+if ($questionnaireId > 0) {
+    $qnr = getQuestionnaireById($pdo, $questionnaireId);
+    if ($qnr && empty($qnr['is_active'])) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => '该问卷已关闭，无法保存草稿']);
+        exit;
+    }
+}
 
 // 收集所有表单字段数据
 $extraData = [];

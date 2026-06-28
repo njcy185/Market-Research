@@ -25,42 +25,49 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $updateData = [];
-    $updateExtra = [];
-    $builtinFields = ['name','phone','email','company','industry','budget','need','rating','source'];
+    csrfCheck();
+    // 服务端检查：已审核通过的记录不允许编辑
+    $responseStatus = $row['status'] ?? 'submitted';
+    if ($responseStatus === 'approved') {
+        $error = '该记录已审核通过，内容已锁定，无法修改。如需修改请先回退该记录。';
+    } else {
+        $updateData = [];
+        $updateExtra = [];
+        $builtinFields = ['name','phone','email','company','industry','budget','need','rating','source'];
 
-    foreach ($_POST as $key => $value) {
-        if (in_array($key, $builtinFields)) {
-            $updateData[$key] = is_array($value) ? implode(',', $value) : trim($value);
-        } elseif ($key !== 'id') {
-            $updateExtra[$key] = is_array($value) ? implode(',', $value) : trim($value);
+        foreach ($_POST as $key => $value) {
+            if (in_array($key, $builtinFields)) {
+                $updateData[$key] = is_array($value) ? implode(',', $value) : trim($value);
+            } elseif ($key !== 'id') {
+                $updateExtra[$key] = is_array($value) ? implode(',', $value) : trim($value);
+            }
         }
-    }
 
-    try {
-        $sets = [];
-        $vals = [];
-        foreach ($updateData as $col => $val) {
-            $sets[] = "$col = ?";
-            $vals[] = $val;
+        try {
+            $sets = [];
+            $vals = [];
+            foreach ($updateData as $col => $val) {
+                $sets[] = "$col = ?";
+                $vals[] = $val;
+            }
+            $sets[] = 'extra_data = ?';
+            $vals[] = json_encode($updateExtra, JSON_UNESCAPED_UNICODE);
+            $vals[] = $id;
+
+            $sql = 'UPDATE survey_responses SET ' . implode(', ', $sets) . ' WHERE id = ?';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($vals);
+
+            $success = '修改已保存';
+
+            // 刷新数据
+            $stmt = $pdo->prepare('SELECT * FROM survey_responses WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $row = $stmt->fetch();
+            $extraData = $updateExtra;
+        } catch (Exception $e) {
+            $error = '保存失败：' . $e->getMessage();
         }
-        $sets[] = 'extra_data = ?';
-        $vals[] = json_encode($updateExtra, JSON_UNESCAPED_UNICODE);
-        $vals[] = $id;
-
-        $sql = 'UPDATE survey_responses SET ' . implode(', ', $sets) . ' WHERE id = ?';
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($vals);
-
-        $success = '修改已保存';
-
-        // 刷新数据
-        $stmt = $pdo->prepare('SELECT * FROM survey_responses WHERE id = ? LIMIT 1');
-        $stmt->execute([$id]);
-        $row = $stmt->fetch();
-        $extraData = $updateExtra;
-    } catch (Exception $e) {
-        $error = '保存失败：' . $e->getMessage();
     }
 }
 
@@ -106,6 +113,7 @@ $isLocked = $responseStatus === 'approved';
         <?php else: ?>
         <form method="post">
         <?php endif; ?>
+            <?php echo csrfField(); ?>
             <input type="hidden" name="id" value="<?php echo $id; ?>">
 
             <div class="form-group">

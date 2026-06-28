@@ -27,6 +27,7 @@ if ($qnrFilter > 0) {
 
 // 删除
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
+    csrfCheck();
     $id = (int)$_POST['delete_id'];
     $stmt = $pdo->prepare('DELETE FROM survey_responses WHERE id = ?');
     $stmt->execute([$id]);
@@ -340,6 +341,7 @@ require __DIR__ . '/sidebar.php';
                                 <a href="admin_response_detail.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-view" title="查看详情">👁</a>
                                 <a href="admin_edit.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-edit" title="编辑">✏️</a>
                                 <form method="post" action="./index.php<?php echo $qs ? '?' . $qs : ''; ?>" onsubmit="return confirm('确定删除？');" style="display:inline;">
+                                    <?php echo csrfField(); ?>
                                     <input type="hidden" name="delete_id" value="<?php echo $row['id']; ?>">
                                     <button type="submit" class="data-card-btn data-card-btn-del" title="删除">🗑</button>
                                 </form>

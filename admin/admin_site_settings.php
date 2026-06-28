@@ -6,6 +6,7 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrfCheck();
     $data = [
         'site_title'    => trim($_POST['site_title'] ?? ''),
         'footer_record' => trim($_POST['footer_record'] ?? ''),
@@ -30,6 +31,7 @@ require __DIR__ . '/sidebar.php';
     <div class="card-header"><h3>基本信息</h3></div>
     <div class="card-body">
         <form method="post">
+            <?php echo csrfField(); ?>
             <div class="form-group">
                 <label class="form-label">网站标题</label>
                 <input type="text" name="site_title" value="<?php echo htmlspecialchars($settings['site_title']); ?>" class="form-input" required>

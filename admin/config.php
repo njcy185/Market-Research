@@ -280,6 +280,7 @@ function generateSignaturePDF(PDO $pdo, string $agreementText, string $signature
         $pdf = new SimplePDF();
 
         // 1. 渲染协议文本为图片
+        $textHeight = 0;
         $textImg = $pdf->renderTextToImage($agreementText, $fontPath, 13, 595, $textHeight);
 
         // 2. 处理签名图片
@@ -675,4 +676,53 @@ function buildQueryString(array $params, array $exclude = []): string
         return !in_array($key, $exclude, true);
     }, ARRAY_FILTER_USE_KEY);
     return http_build_query($filtered);
+}
+
+// ==============================
+// CSRF 防护
+// ==============================
+
+/**
+ * 获取或生成 CSRF Token
+ */
+function csrfToken(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * 输出 CSRF 隐藏字段（用于表单）
+ */
+function csrfField(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(csrfToken()) . '">';
+}
+
+/**
+ * 校验 CSRF Token（POST 请求调用）
+ */
+function csrfCheck(): void
+{
+    $token = $_POST['csrf_token'] ?? '';
+    if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+        http_response_code(403);
+        exit('CSRF 校验失败，请刷新页面后重试。');
+    }
+}
+
+/**
+ * 对 CSV 导出值进行安全转义（防公式注入）
+ * 如果值以 =、+、-、@ 开头，在前面添加制表符阻止 Excel 公式执行
+ */
+function csvEscape(string $value): string
+{
+    if ($value === '') return '';
+    // 防止 CSV 公式注入
+    if (in_array($value[0], ['=', '+', '-', '@'], true)) {
+        return "\t" . $value;
+    }
+    return $value;
 }

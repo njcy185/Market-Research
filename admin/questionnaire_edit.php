@@ -14,6 +14,7 @@ $error = '';
 
 // 更新问卷信息
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_questionnaire'])) {
+    csrfCheck();
     $title = trim($_POST['title'] ?? '');
     $desc = trim($_POST['description'] ?? '');
     if ($title !== '') {
@@ -26,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_questionnaire'])
 
 // 添加题目
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_question'])) {
+    csrfCheck();
     insertQuestion($pdo, $id, $_POST);
     header('Location: questionnaire_edit.php?id=' . $id . '#questions');
     exit;
@@ -33,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_question'])) {
 
 // 编辑题目
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_question'])) {
+    csrfCheck();
     $qid = (int)$_POST['edit_question'];
     updateQuestion($pdo, $qid, $_POST);
     header('Location: questionnaire_edit.php?id=' . $id . '#questions');
@@ -200,6 +203,7 @@ require __DIR__ . '/sidebar.php';
     <div class="card-header"><h3>📋 基本信息</h3></div>
     <div class="card-body">
         <form method="post">
+            <?php echo csrfField(); ?>
             <input type="hidden" name="save_questionnaire" value="1">
             <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
                 <div style="flex:1;min-width:200px;">
@@ -301,6 +305,7 @@ require __DIR__ . '/sidebar.php';
     </div>
     <div class="card-body">
         <form method="post">
+            <?php echo csrfField(); ?>
             <input type="hidden" name="<?php echo $editingQuestion ? 'edit_question' : 'add_question'; ?>" value="<?php echo $editingQuestion ? $editingQuestion['id'] : '1'; ?>">
 
             <div id="titlePlaceholderRow" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;<?php echo ($editingQuestion && $editingQuestion['question_type'] === 'pagebreak') ? 'display:none;' : ''; ?>">

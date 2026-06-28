@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/config.php';
 
+// 访问控制：需要管理员或站点用户登录
+if (!isAdmin() && !isSiteUserLogged()) {
+    http_response_code(403);
+    exit('无权访问');
+}
+
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($id <= 0) {
     http_response_code(404);
@@ -51,11 +57,14 @@ while (ob_get_level()) ob_end_clean();
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($filePath));
 // 下载文件名仍使用 original_name，保持用户友好的文件名
+// 对文件名中的特殊字符进行编码，防止 HTTP 头注入
 $downloadName = $attachment['original_name'];
+// 移除换行等控制字符，URL编码中文等特殊字符
+$safeFilename = preg_replace('/[\r\n]+/', '', $downloadName);
 if ($inline) {
-    header('Content-Disposition: inline; filename="' . $downloadName . '"');
+    header('Content-Disposition: inline; filename="' . addcslashes($safeFilename, '"\\') . '"; filename*=UTF-8\'\'' . rawurlencode($safeFilename));
 } else {
-    header('Content-Disposition: attachment; filename="' . $downloadName . '"');
+    header('Content-Disposition: attachment; filename="' . addcslashes($safeFilename, '"\\') . '"; filename*=UTF-8\'\'' . rawurlencode($safeFilename));
 }
 header('Cache-Control: public, max-age=3600');
 

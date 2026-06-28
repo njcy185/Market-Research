@@ -7,6 +7,7 @@ $success = '';
 
 // 新增用户
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
+    csrfCheck();
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
     if ($username === '' || $password === '') {
@@ -42,6 +43,7 @@ require __DIR__ . '/sidebar.php';
             <div class="card-header"><h3>新增前台用户</h3></div>
             <div class="card-body">
                 <form method="post">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="add_user" value="1">
                     <div class="form-group">
                         <label class="form-label">用户名</label>

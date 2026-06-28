@@ -11,6 +11,7 @@ if (!$qnr) {
 
 // 批量分配
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_users'])) {
+    csrfCheck();
     $userIds = $_POST['user_ids'] ?? [];
     if (!empty($userIds)) {
         foreach ($userIds as $uid) {
@@ -30,6 +31,7 @@ if (isset($_GET['unassign'])) {
 
 // 批量取消
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['unassign_users'])) {
+    csrfCheck();
     $userIds = $_POST['user_ids'] ?? [];
     if (!empty($userIds)) {
         foreach ($userIds as $uid) {
@@ -80,6 +82,7 @@ require __DIR__ . '/sidebar.php';
                     <div class="empty-text">暂无已分配用户</div>
                 <?php else: ?>
                     <form method="post" id="unassignForm" onsubmit="return confirm('确定取消所选用户的分配？');">
+                        <?php echo csrfField(); ?>
                         <input type="hidden" name="unassign_users" value="1">
                         <div class="table-wrap" style="border-radius:0;box-shadow:none;">
                             <table>
@@ -137,6 +140,7 @@ require __DIR__ . '/sidebar.php';
                     <div class="empty-text">所有用户已分配</div>
                 <?php else: ?>
                     <form method="post" id="assignForm" onsubmit="return confirm('确定分配问卷给所选用户？');">
+                        <?php echo csrfField(); ?>
                         <input type="hidden" name="assign_users" value="1">
                         <div class="table-wrap" style="border-radius:0;box-shadow:none;">
                             <table>

@@ -88,7 +88,7 @@ if (isset($_GET['export_csv'])) {
             $key = 'q_' . $q['id'];
             $val = $extra[$key] ?? '';
             if (is_array($val)) $val = implode(', ', $val);
-            $line[] = $val;
+            $line[] = csvEscape((string)$val);
         }
         fputcsv($fp, $line);
     }
@@ -125,7 +125,7 @@ if (isset($_GET['export_zip'])) {
             $key = 'q_' . $q['id'];
             $val = $extra[$key] ?? '';
             if (is_array($val)) $val = implode(', ', $val);
-            $line[] = '"' . str_replace('"', '""', (string)$val) . '"';
+            $line[] = '"' . str_replace('"', '""', csvEscape((string)$val)) . '"';
         }
         $csvData .= implode(',', $line) . "\n";
     }
@@ -155,6 +155,7 @@ if (isset($_GET['export_zip'])) {
 
 // 快速创建
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['quick_create'])) {
+    csrfCheck();
     $title = trim($_POST['title'] ?? '');
     if ($title !== '') {
         $stmt = $pdo->prepare('INSERT INTO questionnaires (title, description) VALUES (?, ?)');
@@ -169,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['quick_create'])) {
 $importError = '';
 $importSuccess = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import_questionnaire'])) {
+    csrfCheck();
     if (isset($_FILES['import_file']) && $_FILES['import_file']['error'] === UPLOAD_ERR_OK) {
         $importContent = file_get_contents($_FILES['import_file']['tmp_name']);
         $importData = json_decode($importContent, true);
@@ -223,6 +225,7 @@ require __DIR__ . '/sidebar.php';
     </div>
     <div class="card-body">
         <form method="post" class="qnr-create-form">
+            <?php echo csrfField(); ?>
             <input type="hidden" name="quick_create" value="1">
             <div class="qnr-create-row">
                 <div class="qnr-create-field">
@@ -247,6 +250,7 @@ require __DIR__ . '/sidebar.php';
                 <div class="success-msg"><?php echo $importSuccess; ?></div>
             <?php endif; ?>
             <form method="post" enctype="multipart/form-data" class="qnr-create-row">
+                <?php echo csrfField(); ?>
                 <input type="hidden" name="import_questionnaire" value="1">
                 <div class="qnr-create-field qnr-create-desc">
                     <input type="file" name="import_file" accept=".json" class="form-input" required>

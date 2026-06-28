@@ -21,6 +21,7 @@ if (!$row) {
 $message = '';
 $messageType = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    csrfCheck();
     $action = $_POST['action'];
     if ($action === 'approve') {
         updateResponseStatus($pdo, $id, 'approved');
@@ -242,18 +243,21 @@ require __DIR__ . '/sidebar.php';
         <div class="review-actions">
             <?php if ($status === 'submitted' || $status === 'reviewing'): ?>
                 <form method="post" style="display:inline;">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="action" value="reviewing">
                     <button type="submit" class="qnr-btn qnr-btn-info" <?php echo $status === 'reviewing' ? 'disabled' : ''; ?>>
                         🔍 标记为待审核
                     </button>
                 </form>
                 <form method="post" style="display:inline;" onsubmit="return confirm('确认审核通过？通过后用户将无法修改问卷内容。');">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="action" value="approve">
                     <button type="submit" class="qnr-btn qnr-btn-success">
                         ✅ 审核通过
                     </button>
                 </form>
                 <form method="post" style="display:inline;" onsubmit="return confirm('确认回退问卷？回退后用户可重新修改并提交。');">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="action" value="return">
                     <button type="submit" class="qnr-btn qnr-btn-warning">
                         ↩️ 回退问卷
@@ -265,6 +269,7 @@ require __DIR__ . '/sidebar.php';
                     <span>该问卷已审核通过，用户无法修改。</span>
                 </div>
                 <form method="post" style="display:inline;" onsubmit="return confirm('确认回退已通过的问卷？');">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="action" value="return">
                     <button type="submit" class="qnr-btn qnr-btn-warning">
                         ↩️ 回退问卷（允许重新修改）
@@ -276,6 +281,7 @@ require __DIR__ . '/sidebar.php';
                     <span>该问卷已回退，等待用户重新提交。</span>
                 </div>
                 <form method="post" style="display:inline;" onsubmit="return confirm('确认审核通过？');">
+                    <?php echo csrfField(); ?>
                     <input type="hidden" name="action" value="approve">
                     <button type="submit" class="qnr-btn qnr-btn-success">
                         ✅ 审核通过
