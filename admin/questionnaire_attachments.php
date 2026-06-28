@@ -173,8 +173,16 @@ require __DIR__ . '/sidebar.php';
                                 <td><?php echo $exists ? round($fileSize / 1024, 1) . ' KB' : '-'; ?></td>
                                 <td><?php echo substr($att['created_at'], 0, 16); ?></td>
                                 <td>
-                                    <?php if ($exists): ?>
-                                        <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank">查看</a>
+                                    <?php if ($exists): 
+                                        $ext = strtolower(pathinfo($att['original_name'], PATHINFO_EXTENSION));
+                                        $imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+                                        if (in_array($ext, $imageExts)): ?>
+                                            <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank">
+                                                <img src="../view_attachment.php?id=<?php echo $att['id']; ?>" alt="<?php echo htmlspecialchars($att['original_name']); ?>" class="attachment-thumb-table">
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank">查看</a>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span style="color:#ccc;">-</span>
                                     <?php endif; ?>

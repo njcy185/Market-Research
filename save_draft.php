@@ -135,7 +135,18 @@ try {
         'message'     => '草稿已保存',
         'response_id' => $responseId,
     ]);
-} catch (Exception $e) {
-    $pdo->rollBack();
+} catch (\Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    // 记录错误日志
+    $logDir = __DIR__ . '/uploads/logs';
+    if (!is_dir($logDir)) @mkdir($logDir, 0755, true);
+    $logMsg = '[' . date('Y-m-d H:i:s') . '] ' . $e->getMessage() . "\n";
+    $logMsg .= 'File: ' . $e->getFile() . ':' . $e->getLine() . "\n";
+    $logMsg .= 'Trace: ' . $e->getTraceAsString() . "\n";
+    $logMsg .= "---\n";
+    @file_put_contents($logDir . '/save_draft_error.log', $logMsg, FILE_APPEND);
+
     echo json_encode(['success' => false, 'message' => '保存失败，请稍后再试']);
 }

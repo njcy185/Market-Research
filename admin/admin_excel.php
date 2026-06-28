@@ -2,6 +2,10 @@
 require_once __DIR__ . '/config.php';
 requireAdmin();
 
+// 清除所有之前的输出，避免污染 XLSX 二进制数据
+while (ob_get_level()) ob_end_clean();
+error_reporting(0);
+
 header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 header('Content-Disposition: attachment; filename="survey_export_' . date('Ymd_His') . '.xlsx"');
 
@@ -127,7 +131,9 @@ file_put_contents($tmpDir . '/xl/worksheets/sheet1.xml', $sheet);
 // xl/sharedStrings.xml
 $ssItems = '';
 foreach (array_keys($sharedStrings) as $str) {
-    $ssItems .= '<si><t>' . htmlspecialchars($str, ENT_XML1, 'UTF-8') . '</t></si>';
+    // 剔除 XML 无效控制字符（保留 tab、CR、LF）
+    $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $str);
+    $ssItems .= '<si><t>' . htmlspecialchars($str, ENT_QUOTES, 'UTF-8') . '</t></si>';
 }
 $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . count($sharedStrings) . '" uniqueCount="' . count($sharedStrings) . '">'
@@ -140,16 +146,17 @@ $zipPath = $tmpDir . '/output.zip';
 $zip->open($zipPath, ZipArchive::CREATE);
 $files = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
-    RecursiveIteratorIterator::SELF_FIRST
+    RecursiveIteratorIterator::LEAVES_ONLY
 );
 foreach ($files as $file) {
     $filePath = $file->getRealPath();
-    $relativePath = substr($filePath, strlen($tmpDir) + 1);
+    $relativePath = str_replace('\\', '/', substr($filePath, strlen($tmpDir) + 1));
     if ($relativePath === 'output.zip') continue;
-    $zip->addFile($filePath, $relativePath);
+    if (is_file($filePath)) $zip->addFile($filePath, $relativePath);
 }
 $zip->close();
 
+header('Content-Length: ' . filesize($zipPath));
 readfile($zipPath);
 
 // 清理

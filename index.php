@@ -1,9 +1,10 @@
+<?php require_once __DIR__ . '/config.php'; ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title><?php require_once __DIR__ . '/config.php'; echo htmlspecialchars(getSiteSettings($pdo)['site_title']); ?></title>
+    <title><?php echo htmlspecialchars(getSiteSettings($pdo)['site_title']); ?></title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,27 +17,8 @@
         $userId = $isLoggedIn ? ($_SESSION['site_user_id'] ?? 0) : 0;
         $username = $_SESSION['site_username'] ?? '';
         $assignments = $isLoggedIn && $userId > 0 ? getAssignmentsByUser($pdo, $userId) : [];
-        ?>
 
-        <header class="site-header">
-            <div class="header-inner">
-                <div class="header-top">
-                    <h1><?php echo htmlspecialchars(getSiteSettings($pdo)['site_title']); ?></h1>
-                    <div class="header-user">
-                        <a href="user/index.php" class="header-user-link" title="用户中心">
-                            <span class="header-user-avatar"><?php echo htmlspecialchars(mb_substr($username, 0, 1)); ?></span>
-                            <span class="header-user-name"><?php echo htmlspecialchars($username); ?></span>
-                        </a>
-                        <a href="user/logout.php" class="header-logout-btn" title="退出登录">退出</a>
-                    </div>
-                </div>
-                <p class="header-subtitle">请填写以下表单，感谢您的参与</p>
-            </div>
-        </header>
-
-        <?php
-
-        // 如果有 assignment_id 参数，则显示该分配的问卷
+        // 无具体问卷分配时，重定向到用户中心（必须在任何HTML输出之前）
         $requestedAssignmentId = isset($_GET['assignment_id']) ? (int)$_GET['assignment_id'] : 0;
         $currentAssignment = null;
         if ($requestedAssignmentId > 0 && $isLoggedIn) {
@@ -48,36 +30,30 @@
             }
         }
 
+        if ($isLoggedIn && !$currentAssignment) {
+            header('Location: user/index.php');
+            exit;
+        }
+
         // 检测已存在的回答记录（用于状态判断）
         $existingResponse = null;
         $responseStatus = null;
         $frontendQuestions = [];
         $activeQnr = null;
-        $extraDataMap = []; // 已有回答数据映射
+        $extraDataMap = [];
 
         if ($currentAssignment) {
-            // 显示分配问卷
             $activeQnr = getQuestionnaireById($pdo, (int)$currentAssignment['questionnaire_id']);
-            if ($activeQnr) {
-                // 检查问卷是否已启用，未启用则阻止填写
-                if (empty($activeQnr['is_active'])) {
-                    $activeQnr = null;
-                    $frontendQuestions = [];
-                } else {
-                    $frontendQuestions = getQuestionnaireQuestions($pdo, (int)$currentAssignment['questionnaire_id']);
-                }
+            if ($activeQnr && !empty($activeQnr['is_active'])) {
+                $frontendQuestions = getQuestionnaireQuestions($pdo, (int)$currentAssignment['questionnaire_id']);
+            } elseif ($activeQnr && empty($activeQnr['is_active'])) {
+                $activeQnr = null;
+                $frontendQuestions = [];
             }
-            // 查找已有回答（含草稿）
             $existingResponse = getResponseByAssignment($pdo, (int)$currentAssignment['id']);
             if ($existingResponse) {
                 $responseStatus = $existingResponse['status'];
                 $extraDataMap = !empty($existingResponse['extra_data']) ? json_decode($existingResponse['extra_data'], true) : [];
-            }
-        } elseif ($isLoggedIn) {
-            // 无分配时回退到活跃问卷（兼容直接访问场景）
-            $activeQnr = getActiveQuestionnaire($pdo);
-            if ($activeQnr) {
-                $frontendQuestions = getQuestionnaireQuestions($pdo, $activeQnr['id']);
             }
         }
         // 查找该问卷的草稿记录（用于恢复未完成填写）
@@ -104,12 +80,6 @@
         <?php endif; ?>
 
         <?php
-        // 无具体问卷分配时，重定向到用户中心（用户中心首页仅显示问卷列表）
-        if ($isLoggedIn && !$currentAssignment) {
-            header('Location: user/index.php');
-            exit;
-        }
-
         // 问卷已关闭（后台停用）：无法填写，显示提示
         if ($isLoggedIn && $currentAssignment && !$activeQnr) {
             $showForm = false;
@@ -157,10 +127,10 @@
             }
         }
 
-        // 查询已有附件（用于修改模式下签名预览）
+        // 查询已有附件（用于所有编辑模式下的签名和文件预览）
         $existingAttachments = [];
-        if ($existingResponse && $isModifying) {
-            $attStmt = $pdo->prepare('SELECT field_name, file_path, stored_name FROM survey_attachments WHERE response_id = ?');
+        if ($existingResponse && ($isModifying || $responseStatus === 'returned')) {
+            $attStmt = $pdo->prepare('SELECT id, field_name, file_path, stored_name, original_name FROM survey_attachments WHERE response_id = ?');
             $attStmt->execute([$existingResponse['id']]);
             while ($att = $attStmt->fetch()) {
                 $fn = $att['field_name'];
@@ -213,10 +183,15 @@
             <?php endif; ?>
 
             <div style="text-align:center;margin-top:20px;">
-                <a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回首页</a>
+                <a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a>
             </div>
 
         <?php else: ?>
+            <?php if ($existingResponse && in_array($responseStatus, ['returned', 'submitted', 'reviewing'])): ?>
+            <div style="text-align:center;margin-bottom:20px;">
+                <a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;background:#6c757d;">返回用户中心</a>
+            </div>
+            <?php endif; ?>
             <?php if ($existingResponse && $responseStatus === 'returned'): ?>
             <!-- 回退通知 -->
             <div class="status-notice-card status-notice-returned">
@@ -492,14 +467,46 @@
                         if ($fileCfg['max_count'] > 1) $hintParts[] = '最多上传 ' . $fileCfg['max_count'] . ' 个文件';
                         $hintParts[] = '单文件 ≤ ' . $fileCfg['max_size'] . ' MB';
                         $fileHint = implode(' | ', $hintParts);
+                        // 获取该字段已有的附件（排除缩略图和签名文件）
+                        $fieldExistingFiles = [];
+                        if (isset($existingAttachments[$name])) {
+                            foreach ($existingAttachments[$name] as $ef) {
+                                if (stripos($ef['field_name'], '_thumb') !== false) continue;
+                                $fieldExistingFiles[] = $ef;
+                            }
+                        }
+                        $hasExistingFiles = !empty($fieldExistingFiles);
                         ?>
+                        <?php if (!empty($fieldExistingFiles)): ?>
+                        <div class="existing-files-section">
+                            <div class="existing-files-label">📎 已上传的文件（<?php echo count($fieldExistingFiles); ?>个）：</div>
+                            <div class="existing-files-list">
+                                <?php foreach ($fieldExistingFiles as $efIdx => $ef): 
+                                    $isImageFile = preg_match('/\.(jpg|jpeg|png|gif|webp|bmp)$/i', $ef['file_path']);
+                                    $displayName = !empty($ef['original_name']) ? $ef['original_name'] : $ef['stored_name'];
+                                ?>
+                                <div class="existing-file-item" data-file-id="<?php echo $ef['id']; ?>">
+                                    <?php if ($isImageFile): ?>
+                                    <img src="<?php echo htmlspecialchars($ef['file_path']); ?>" class="existing-file-thumb" alt="<?php echo htmlspecialchars($displayName); ?>">
+                                    <?php else: ?>
+                                    <div class="existing-file-icon">📄</div>
+                                    <?php endif; ?>
+                                    <span class="existing-file-name" title="<?php echo htmlspecialchars($displayName); ?>"><?php echo htmlspecialchars(mb_strlen($displayName) > 20 ? mb_substr($displayName, 0, 17) . '...' : $displayName); ?></span>
+                                    <button type="button" class="existing-file-delete-btn" title="删除此文件" data-field="<?php echo $name; ?>" data-attachment-id="<?php echo $ef['id']; ?>">×</button>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <input type="hidden" name="<?php echo $name; ?>_keep_existing" value="1" class="keep-existing-flag">
+                        <input type="hidden" name="<?php echo $name; ?>_deleted_ids" value="" class="deleted-ids-input">
+                        <?php endif; ?>
                         <input type="file" id="<?php echo $fieldId; ?>" name="<?php echo $fileName; ?>"
-                               class="form-file" <?php echo $acceptAttr; ?> <?php echo $multipleAttr; ?> <?php echo $required; ?><?php echo $captureAttr; ?>
+                               class="form-file" <?php echo $acceptAttr; ?> <?php echo $multipleAttr; ?> <?php echo ($hasExistingFiles ? '' : $required); ?><?php echo $captureAttr; ?>
                                data-max-size="<?php echo $fileCfg['max_size']; ?>"
                                data-max-count="<?php echo $fileCfg['max_count']; ?>"
                                data-is-image="<?php echo $isImageOnly ? '1' : '0'; ?>"
                                data-extensions="<?php echo htmlspecialchars($fileCfg['extensions']); ?>">
-                        <small class="file-upload-hint"><?php echo $fileHint; ?></small>
+                        <small class="file-upload-hint"><?php echo $fileHint; ?><?php if (!empty($fieldExistingFiles)): ?> 上传新文件将替换旧文件。<?php endif; ?></small>
                         <div class="file-preview-container" id="<?php echo $fieldId; ?>_preview" style="display:none;margin-top:8px;"></div>
 
                     <?php elseif ($type === 'date'): ?>
@@ -511,11 +518,12 @@
                         $agreementText = trim($field['options'] ?? '');
                         if ($agreementText === '') $agreementText = '请仔细阅读并同意本协议内容。';
                         $sigId = 'agsign_' . $field['id'];
-                        // 修改模式：获取已有签名图片
+                        // 获取已有签名图片（修改模式 + 回退模式）
                         $sigAttKey = 'q_' . $field['id'];
                         $sigImageUrl = '';
                         $sigDataValue = '';
-                        if ($isModifying && isset($existingAttachments[$sigAttKey])) {
+                        $showExistingSig = ($isModifying || $responseStatus === 'returned');
+                        if ($showExistingSig && isset($existingAttachments[$sigAttKey])) {
                             foreach ($existingAttachments[$sigAttKey] as $sigAtt) {
                                 $sigFilePath = $sigAtt['file_path'];
                                 // 只取签名PNG，跳过PDF
@@ -548,6 +556,42 @@
                             <input type="hidden" name="<?php echo $name; ?>_sigdata" value="">
                             <input type="hidden" name="<?php echo $name; ?>" value="1">
                             <input type="hidden" name="<?php echo $name; ?>_agree" value="1">
+                            <?php elseif ($responseStatus === 'returned' && !empty($sigImageUrl)): ?>
+                            <!-- 回退模式：显示已有签名，可重新签署 -->
+                            <div class="sig-locked-notice" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">
+                                <span class="sig-locked-icon">📋</span>
+                                <span>以下是您之前的签名，如需修改请重新签署</span>
+                            </div>
+                            <div class="signature-preview-wrap" style="display:block;">
+                                <img src="<?php echo htmlspecialchars($sigImageUrl); ?>" class="signature-preview-img" alt="已有签名" style="max-width:300px;border:1px solid #e0e0e0;border-radius:6px;">
+                            </div>
+                            <label class="agreement-check" id="<?php echo $sigId; ?>_check_label">
+                                <input type="checkbox" name="<?php echo $name; ?>_agree"
+                                       value="1" <?php echo $required; ?> id="<?php echo $sigId; ?>_agree" checked>
+                                <span>我已阅读并同意上述协议</span>
+                            </label>
+                            <div class="signature-pad-wrap">
+                                <div class="signature-pad-header">
+                                    <span class="signature-pad-label">✍️ 如需重新签名，请在下方区域手写</span>
+                                    <div class="sig-btn-row">
+                                        <button type="button" class="sig-confirm-btn" data-sig="<?php echo $sigId; ?>">确认签字</button>
+                                        <button type="button" class="sig-clear-btn" data-sig="<?php echo $sigId; ?>">清除重签</button>
+                                    </div>
+                                </div>
+                                <div class="signature-canvas-wrap" id="<?php echo $sigId; ?>_canvas_wrap">
+                                    <canvas id="<?php echo $sigId; ?>_canvas"
+                                            class="signature-canvas"
+                                            width="500" height="160"
+                                            data-sig="<?php echo $sigId; ?>"
+                                            data-has-existing-sig="1"></canvas>
+                                </div>
+                                <div class="signature-preview-wrap" id="<?php echo $sigId; ?>_preview" style="display:none;">
+                                    <img id="<?php echo $sigId; ?>_preview_img" class="signature-preview-img" alt="签名预览">
+                                    <button type="button" class="sig-re-sign-btn" data-sig="<?php echo $sigId; ?>">重新签名</button>
+                                </div>
+                                <input type="hidden" name="<?php echo $name; ?>_sigdata" id="<?php echo $sigId; ?>_data" value="existing">
+                                <input type="hidden" name="<?php echo $name; ?>" value="1">
+                            </div>
                             <?php else: ?>
                             <label class="agreement-check" id="<?php echo $sigId; ?>_check_label">
                                 <input type="checkbox" name="<?php echo $name; ?>_agree"
@@ -596,11 +640,12 @@
                         <?php
                         $sigAgreementText = $field['options'] ? trim($field['options']) : '请仔细阅读以下协议内容，确认无误后在下方手写签名。';
                         $sigId = 'signature_' . $field['id'];
-                        // 修改模式：获取已有签名图片
+                        // 获取已有签名图片（修改模式 + 回退模式）
                         $sigAttKey = 'q_' . $field['id'];
                         $sigImageUrl2 = '';
                         $sigDataValue2 = '';
-                        if ($isModifying && isset($existingAttachments[$sigAttKey])) {
+                        $showExistingSig2 = ($isModifying || $responseStatus === 'returned');
+                        if ($showExistingSig2 && isset($existingAttachments[$sigAttKey])) {
                             foreach ($existingAttachments[$sigAttKey] as $sigAtt) {
                                 $sigFilePath = $sigAtt['file_path'];
                                 if (stripos($sigFilePath, '.png') !== false || stripos($sigFilePath, '.jpg') !== false) {
@@ -629,6 +674,37 @@
                             <?php endif; ?>
                             <input type="hidden" name="<?php echo $name; ?>_sigdata" value="">
                             <input type="hidden" name="<?php echo $name; ?>" value="1">
+                            <?php elseif ($responseStatus === 'returned' && !empty($sigImageUrl2)): ?>
+                            <!-- 回退模式：显示已有签名，可重新签署 -->
+                            <div class="sig-locked-notice" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">
+                                <span class="sig-locked-icon">📋</span>
+                                <span>以下是您之前的签名，如需修改请重新签署</span>
+                            </div>
+                            <div class="signature-preview-wrap" style="display:block;">
+                                <img src="<?php echo htmlspecialchars($sigImageUrl2); ?>" class="signature-preview-img" alt="已有签名" style="max-width:300px;border:1px solid #e0e0e0;border-radius:6px;">
+                            </div>
+                            <div class="signature-pad-wrap">
+                                <div class="signature-pad-header">
+                                    <span class="signature-pad-label">✍️ 如需重新签名，请在下方区域手写</span>
+                                    <div class="sig-btn-row">
+                                        <button type="button" class="sig-confirm-btn" data-sig="<?php echo $sigId; ?>">确认签字</button>
+                                        <button type="button" class="sig-clear-btn" data-sig="<?php echo $sigId; ?>">清除重签</button>
+                                    </div>
+                                </div>
+                                <div class="signature-canvas-wrap" id="<?php echo $sigId; ?>_canvas_wrap">
+                                    <canvas id="<?php echo $sigId; ?>_canvas"
+                                            class="signature-canvas"
+                                            width="500" height="160"
+                                            data-sig="<?php echo $sigId; ?>"
+                                            data-has-existing-sig="1"></canvas>
+                                </div>
+                                <div class="signature-preview-wrap" id="<?php echo $sigId; ?>_preview" style="display:none;">
+                                    <img id="<?php echo $sigId; ?>_preview_img" class="signature-preview-img" alt="签名预览">
+                                    <button type="button" class="sig-re-sign-btn" data-sig="<?php echo $sigId; ?>">重新签名</button>
+                                </div>
+                                <input type="hidden" name="<?php echo $name; ?>_sigdata" id="<?php echo $sigId; ?>_data" value="existing">
+                                <input type="hidden" name="<?php echo $name; ?>" value="1">
+                            </div>
                             <?php else: ?>
                             <div class="signature-pad-wrap">
                                 <div class="signature-pad-header">

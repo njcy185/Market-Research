@@ -170,18 +170,36 @@ $isLocked = $responseStatus === 'approved';
             <?php endforeach; ?>
 
             <!-- 附件 -->
-            <?php if (!empty($attachments)): ?>
+            <?php
+            $imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+            $displayAttachments = [];
+            foreach ($attachments as $att) {
+                $fn = $att['field_name'] ?? '';
+                if (preg_match('/_(thumb|pdf)$/', $fn)) continue;
+                $displayAttachments[] = $att;
+            }
+            if (!empty($displayAttachments)): ?>
             <div class="form-group">
                 <label class="form-label">附件</label>
-                <ul style="list-style:none;font-size:14px;">
-                    <?php foreach ($attachments as $att): ?>
-                        <li style="padding:6px 0;">
-                            <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" style="color:#1a73e8;">
-                                📎 <?php echo htmlspecialchars($att['original_name']); ?>
+                <div class="edit-attachment-list">
+                    <?php foreach ($displayAttachments as $att): 
+                        $ext = strtolower(pathinfo($att['original_name'], PATHINFO_EXTENSION));
+                        $isImage = in_array($ext, $imageExts);
+                    ?>
+                        <?php if ($isImage): ?>
+                            <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" class="edit-attachment-image-item">
+                                <img src="../view_attachment.php?id=<?php echo $att['id']; ?>" alt="<?php echo htmlspecialchars($att['original_name']); ?>" class="attachment-thumb">
+                                <span class="edit-attachment-name"><?php echo htmlspecialchars($att['original_name']); ?></span>
                             </a>
-                        </li>
+                        <?php else: ?>
+                            <div style="padding:6px 0;">
+                                <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" style="color:#1a73e8;">
+                                    📎 <?php echo htmlspecialchars($att['original_name']); ?>
+                                </a>
+                            </div>
+                        <?php endif; ?>
                     <?php endforeach; ?>
-                </ul>
+                </div>
             </div>
             <?php endif; ?>
 

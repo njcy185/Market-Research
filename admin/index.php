@@ -2,37 +2,13 @@
 require_once __DIR__ . '/config.php';
 requireAdmin();
 
-$params = $_GET;
-$fields = getSurveyFields($pdo);
-
-// 筛选字段
-$selectedFields = $params['selected_fields'] ?? [];
-if (!is_array($selectedFields)) $selectedFields = [$selectedFields];
-$allowedFieldNames = array_merge(['id'], array_column($fields, 'field_name'), ['created_at']);
-$selectedFields = array_values(array_filter($selectedFields, fn($f) => in_array($f, $allowedFieldNames, true)));
-if (empty($selectedFields)) $selectedFields = $allowedFieldNames;
-
-list($where, $binds) = buildSurveyFilterQuery($params);
-
-// 问卷筛选
-$qnrFilter = !empty($params['q_questionnaire']) ? (int)$params['q_questionnaire'] : 0;
-if ($qnrFilter > 0) {
-    if ($where) {
-        $where .= ' AND questionnaire_id = ?';
-    } else {
-        $where = 'WHERE questionnaire_id = ?';
-    }
-    $binds[] = $qnrFilter;
-}
-
 // 删除
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
     csrfCheck();
     $id = (int)$_POST['delete_id'];
     $stmt = $pdo->prepare('DELETE FROM survey_responses WHERE id = ?');
     $stmt->execute([$id]);
-    $qs = buildQueryString($params, ['page']);
-    header('Location: ./index.php' . ($qs ? '?' . $qs : ''));
+    header('Location: ./index.php');
     exit;
 }
 
@@ -60,8 +36,7 @@ foreach ($statusCounts as $sc) {
 }
 
 // 分页
-$countStmt = $pdo->prepare('SELECT COUNT(*) AS total FROM survey_responses ' . $where);
-$countStmt->execute($binds);
+$countStmt = $pdo->query('SELECT COUNT(*) AS total FROM survey_responses');
 $filteredCount = $countStmt->fetchColumn();
 $page = max(1, intval($_GET['page'] ?? 1));
 $perPage = 10;
@@ -69,10 +44,9 @@ $totalPages = max(1, ceil($filteredCount / $perPage));
 if ($page > $totalPages) $page = $totalPages;
 $offset = ($page - 1) * $perPage;
 
-// 列表
-$sql = 'SELECT * FROM survey_responses ' . $where . ' ORDER BY created_at DESC LIMIT ' . (int)$perPage . ' OFFSET ' . (int)$offset;
-$stmt = $pdo->prepare($sql);
-$stmt->execute($binds);
+// 列表 — JOIN 获取实际填写的用户信息
+$sql = 'SELECT r.*, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT ' . (int)$perPage . ' OFFSET ' . (int)$offset;
+$stmt = $pdo->query($sql);
 $responses = $stmt->fetchAll();
 
 // 统计
@@ -88,10 +62,8 @@ $dailyData = $dailyStmt->fetchAll();
 $dailyLabels = json_encode(array_map(fn($r) => $r['d'], $dailyData));
 $dailyCounts = json_encode(array_map(fn($r) => (int)$r['cnt'], $dailyData));
 
-$qs = buildQueryString($params, ['page']);
-
-// 最近5条
-$recentStmt = $pdo->query('SELECT id, name, company, industry, created_at FROM survey_responses ORDER BY created_at DESC LIMIT 5');
+// 最近5条 — JOIN 获取实际填写的用户信息
+$recentStmt = $pdo->query('SELECT r.id, r.name, r.company, r.industry, r.created_at, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT 5');
 $recentResponses = $recentStmt->fetchAll();
 
 // 问卷 ID -> 标题 映射
@@ -179,7 +151,7 @@ require __DIR__ . '/sidebar.php';
                     <?php foreach ($recentResponses as $r): ?>
                         <div class="recent-item">
                             <div class="recent-info">
-                                <strong><?php echo htmlspecialchars($r['name'] ?: '匿名用户'); ?></strong>
+                                <strong><?php echo htmlspecialchars($r['name'] ?: ($r['user_name'] ?: '—')); ?></strong>
                                 <span><?php echo htmlspecialchars($r['company'] ?: $r['industry'] ?: '-'); ?></span>
                             </div>
                             <div class="recent-time"><?php echo date('m-d H:i', strtotime($r['created_at'])); ?></div>
@@ -189,20 +161,7 @@ require __DIR__ . '/sidebar.php';
             </div>
         </div>
 
-        <!-- 快速入口 -->
-        <div class="dashboard-card">
-            <div class="card-header">
-                <h3>⚡ 快捷操作</h3>
-            </div>
-            <div class="card-body quick-actions">
-                <a href="questionnaires.php" class="quick-btn">📋 问卷管理</a>
-                <a href="admin_analysis.php" class="quick-btn">🔍 问卷分析</a>
-                <a href="admin_charts.php" class="quick-btn">📈 图表统计</a>
-                <a href="admin_users.php" class="quick-btn">👤 用户管理</a>
-                <a href="admin_site_settings.php" class="quick-btn">🔧 网站设置</a>
-                <a href="../index.php" target="_blank" class="quick-btn">🌐 前台预览</a>
-            </div>
-        </div>
+
     </div>
 </div>
 
@@ -214,69 +173,19 @@ require __DIR__ . '/sidebar.php';
             <div class="export-group">
                 <button type="button" class="action-link dropdown-toggle" style="background:linear-gradient(135deg, #1a73e8, #1557b0);color:#fff;font-weight:600;">📤 导出数据</button>
                 <div class="dropdown-menu">
-                    <button type="submit" class="dropdown-item" form="filterForm" formaction="admin_export.php?format=html">🌐 在线预览</button>
+                    <a href="admin_export.php?format=html" class="dropdown-item">🌐 在线预览</a>
                     <div class="dropdown-divider"></div>
-                    <button type="submit" class="dropdown-item" form="filterForm" formaction="admin_export.php?format=csv">📄 导出 CSV</button>
-                    <button type="submit" class="dropdown-item" form="filterForm" formaction="admin_export.php?format=excel">📊 导出 Excel</button>
-                    <button type="submit" class="dropdown-item" form="filterForm" formaction="admin_export.php?format=json">📋 导出 JSON</button>
+                    <a href="admin_export.php?format=csv" class="dropdown-item">📄 导出 CSV</a>
+                    <a href="admin_export.php?format=excel" class="dropdown-item">📊 导出 .xlsx</a>
+                    <a href="admin_export.php?format=json" class="dropdown-item">📋 导出 JSON</a>
                     <div class="dropdown-divider"></div>
-                    <button type="submit" class="dropdown-item" form="filterForm" formaction="admin_export_attachments.php">📎 导出附件</button>
+                    <a href="admin_export_attachments.php" class="dropdown-item">📎 导出附件</a>
                 </div>
             </div>
-            <a href="admin_charts.php" class="action-link">📈 图表统计</a>
+            <a href="admin_charts.php" class="action-link">📈 数据分析</a>
         </div>
     </div>
     <div class="card-body">
-        <!-- 筛选 -->
-        <div class="filter-wrap">
-            <form id="filterForm" action="./index.php" method="get">
-                <div class="filter-grid">
-                    <label>姓名<input type="text" name="q_name" value="<?php echo htmlspecialchars($params['q_name'] ?? ''); ?>"></label>
-                    <label>手机号<input type="text" name="q_phone" value="<?php echo htmlspecialchars($params['q_phone'] ?? ''); ?>"></label>
-                    <label>邮箱<input type="text" name="q_email" value="<?php echo htmlspecialchars($params['q_email'] ?? ''); ?>"></label>
-                    <label>公司<input type="text" name="q_company" value="<?php echo htmlspecialchars($params['q_company'] ?? ''); ?>"></label>
-                    <label>行业<input type="text" name="q_industry" value="<?php echo htmlspecialchars($params['q_industry'] ?? ''); ?>"></label>
-                    <label>渠道<input type="text" name="q_source" value="<?php echo htmlspecialchars($params['q_source'] ?? ''); ?>"></label>
-                    <label>预算<select name="q_budget">
-                        <option value="">全部</option>
-                        <option value="<10k" <?php echo ($params['q_budget'] ?? '') === '<10k' ? 'selected' : ''; ?>>小于1万</option>
-                        <option value="10k-50k" <?php echo ($params['q_budget'] ?? '') === '10k-50k' ? 'selected' : ''; ?>>1万-5万</option>
-                        <option value="50k-100k" <?php echo ($params['q_budget'] ?? '') === '50k-100k' ? 'selected' : ''; ?>>5万-10万</option>
-                        <option value=">100k" <?php echo ($params['q_budget'] ?? '') === '>100k' ? 'selected' : ''; ?>>大于10万</option>
-                    </select></label>
-                    <label>关注点<select name="q_rating">
-                        <option value="">全部</option>
-                        <option value="5" <?php echo ($params['q_rating'] ?? '') === '5' ? 'selected' : ''; ?>>服务和体验</option>
-                        <option value="4" <?php echo ($params['q_rating'] ?? '') === '4' ? 'selected' : ''; ?>>价格与预算</option>
-                        <option value="3" <?php echo ($params['q_rating'] ?? '') === '3' ? 'selected' : ''; ?>>技术实现</option>
-                        <option value="2" <?php echo ($params['q_rating'] ?? '') === '2' ? 'selected' : ''; ?>>交付时效</option>
-                        <option value="1" <?php echo ($params['q_rating'] ?? '') === '1' ? 'selected' : ''; ?>>品牌口碑</option>
-                    </select></label>
-                    <label>问卷<select name="q_questionnaire">
-                        <option value="">全部</option>
-                        <?php foreach ($qnrsForMap as $qn): ?>
-                            <option value="<?php echo $qn['id']; ?>" <?php echo $qnrFilter === (int)$qn['id'] ? 'selected' : ''; ?>>
-                                <?php echo htmlspecialchars($qn['title']); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select></label>
-                    <label>开始日期<input type="date" name="q_start_date" value="<?php echo htmlspecialchars($params['q_start_date'] ?? ''); ?>"></label>
-                    <label>结束日期<input type="date" name="q_end_date" value="<?php echo htmlspecialchars($params['q_end_date'] ?? ''); ?>"></label>
-                    <label>状态<select name="q_status">
-                        <option value="">全部</option>
-                        <option value="submitted" <?php echo ($params['q_status'] ?? '') === 'submitted' ? 'selected' : ''; ?>>已提交</option>
-                        <option value="reviewing" <?php echo ($params['q_status'] ?? '') === 'reviewing' ? 'selected' : ''; ?>>待审核</option>
-                        <option value="approved" <?php echo ($params['q_status'] ?? '') === 'approved' ? 'selected' : ''; ?>>审核通过</option>
-                        <option value="returned" <?php echo ($params['q_status'] ?? '') === 'returned' ? 'selected' : ''; ?>>已回退</option>
-                    </select></label>
-                </div>
-                <div class="filter-actions">
-                    <button type="submit" class="submit-btn">🔍 查询</button>
-                    <a class="action-link" href="./index.php">重置</a>
-                </div>
-            </form>
-        </div>
-
         <!-- 统计摘要 -->
         <div class="stats-mini-row">
             <div class="stats-mini">
@@ -313,9 +222,9 @@ require __DIR__ . '/sidebar.php';
                         <div class="data-card-left">
                             <span class="data-card-id">#<?php echo $row['id']; ?></span>
                             <div class="data-card-user">
-                                <div class="data-card-avatar"><?php echo mb_substr(htmlspecialchars($row['name'] ?: '?'), 0, 1); ?></div>
+                                <div class="data-card-avatar"><?php echo mb_substr(htmlspecialchars($row['name'] ?: ($row['user_name'] ?: '?')), 0, 1); ?></div>
                                 <div class="data-card-name-group">
-                                    <strong class="data-card-name"><?php echo htmlspecialchars($row['name'] ?: '匿名用户'); ?></strong>
+                                    <strong class="data-card-name"><?php echo htmlspecialchars($row['name'] ?: ($row['user_name'] ?: '—')); ?></strong>
                                     <?php if ($row['company']): ?>
                                         <span class="data-card-company"><?php echo htmlspecialchars($row['company']); ?></span>
                                     <?php endif; ?>
@@ -340,7 +249,7 @@ require __DIR__ . '/sidebar.php';
                             <div class="data-card-actions" onclick="event.stopPropagation()">
                                 <a href="admin_response_detail.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-view" title="查看详情">👁</a>
                                 <a href="admin_edit.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-edit" title="编辑">✏️</a>
-                                <form method="post" action="./index.php<?php echo $qs ? '?' . $qs : ''; ?>" onsubmit="return confirm('确定删除？');" style="display:inline;">
+                                <form method="post" action="./index.php" onsubmit="return confirm('确定删除？');" style="display:inline;">
                                     <?php echo csrfField(); ?>
                                     <input type="hidden" name="delete_id" value="<?php echo $row['id']; ?>">
                                     <button type="submit" class="data-card-btn data-card-btn-del" title="删除">🗑</button>
@@ -387,7 +296,7 @@ require __DIR__ . '/sidebar.php';
         <?php if ($totalPages > 1): ?>
             <div class="pagination">
                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="./index.php?<?php echo $qs ? $qs . '&page=' . $i : 'page=' . $i; ?>" class="page-item <?php echo $i === $page ? 'active' : ''; ?>"><?php echo $i; ?></a>
+                    <a href="./index.php?page=<?php echo $i; ?>" class="page-item <?php echo $i === $page ? 'active' : ''; ?>"><?php echo $i; ?></a>
                 <?php endfor; ?>
             </div>
         <?php endif; ?>

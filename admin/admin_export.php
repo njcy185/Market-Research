@@ -121,6 +121,10 @@ function exportJson(array $data): void
 // ========== Excel (XLSX) 导出 ==========
 function exportExcel(array $data, PDO $pdo): void
 {
+    // 清除所有之前的输出，避免污染 XLSX 二进制数据
+    while (ob_get_level()) ob_end_clean();
+    error_reporting(0);
+
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header('Content-Disposition: attachment; filename="survey_export_' . date('Ymd_His') . '.xlsx"');
 
@@ -186,18 +190,18 @@ function exportExcel(array $data, PDO $pdo): void
     $sharedStrings = [];
     $nextIndex = 0;
 
-    function registerString(array &$ss, int &$idx, string $val): int
+    $registerString = function(string $val) use (&$sharedStrings, &$nextIndex): int
     {
-        if (!isset($ss[$val])) {
-            $ss[$val] = $idx++;
+        if (!isset($sharedStrings[$val])) {
+            $sharedStrings[$val] = $nextIndex++;
         }
-        return $ss[$val];
-    }
+        return $sharedStrings[$val];
+    };
 
     // 注册标题
     $headerIndices = [];
     foreach ($headers as $h) {
-        $headerIndices[] = registerString($sharedStrings, $nextIndex, $h);
+        $headerIndices[] = $registerString($h);
     }
 
     // 收集数据行的字符串
@@ -219,7 +223,7 @@ function exportExcel(array $data, PDO $pdo): void
         ];
         $indices = [];
         foreach ($rowVals as $val) {
-            $indices[] = registerString($sharedStrings, $nextIndex, (string)$val);
+            $indices[] = $registerString((string)$val);
         }
         $dataRowsInfo[] = $indices;
     }
@@ -264,7 +268,9 @@ function exportExcel(array $data, PDO $pdo): void
     }
     $ssItems = '';
     foreach ($ssOrdered as $str) {
-        $ssItems .= '<si><t>' . htmlspecialchars($str, ENT_XML1, 'UTF-8') . '</t></si>';
+        // 剔除 XML 无效控制字符（保留 tab、CR、LF）
+        $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $str);
+        $ssItems .= '<si><t>' . htmlspecialchars($str, ENT_QUOTES, 'UTF-8') . '</t></si>';
     }
     $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . count($sharedStrings) . '" uniqueCount="' . count($sharedStrings) . '">'
@@ -277,16 +283,17 @@ function exportExcel(array $data, PDO $pdo): void
     $zip->open($zipPath, ZipArchive::CREATE);
     $files = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($tmpDir, RecursiveDirectoryIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::SELF_FIRST
+        RecursiveIteratorIterator::LEAVES_ONLY
     );
     foreach ($files as $file) {
         $filePath = $file->getRealPath();
-        $relativePath = substr($filePath, strlen($tmpDir) + 1);
+        $relativePath = str_replace('\\', '/', substr($filePath, strlen($tmpDir) + 1));
         if ($relativePath === 'output.zip') continue;
-        $zip->addFile($filePath, $relativePath);
+        if (is_file($filePath)) $zip->addFile($filePath, $relativePath);
     }
     $zip->close();
 
+    header('Content-Length: ' . filesize($zipPath));
     readfile($zipPath);
 
     // 清理
@@ -354,7 +361,7 @@ tr:hover td{background:#fafbfc}
     <a href="?format=html&download=1' . buildFilterQueryParams($_GET) . '" class="primary">📥 下载 HTML</a>
     <a href="?format=csv' . buildFilterQueryParams($_GET) . '">📄 下载 CSV</a>
     <a href="?format=json' . buildFilterQueryParams($_GET) . '">📋 下载 JSON</a>
-    <a href="?format=excel' . buildFilterQueryParams($_GET) . '">📊 下载 Excel</a>
+    <a href="?format=excel' . buildFilterQueryParams($_GET) . '">📊 下载 .xlsx</a>
 </div>
 <div class="table-wrap">
 <table id="dataTable">

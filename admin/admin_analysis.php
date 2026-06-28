@@ -107,6 +107,14 @@ if ($qnr) {
 }
 $totalPages = max(1, (int)ceil($totalResponseCount / $perPage));
 
+// 构建回答列表的问题列（取前3道非分隔题，用于表格展示）
+$answerColumns = [];
+foreach ($questions as $q) {
+    if (in_array($q['question_type'], ['section', 'pagebreak'])) continue;
+    $answerColumns[] = $q;
+    if (count($answerColumns) >= 3) break;
+}
+
 // 近30天提交趋势
 if ($qnr) {
     $dailyStmt = $pdo->prepare("SELECT DATE(created_at) AS d, COUNT(*) AS cnt FROM survey_responses WHERE questionnaire_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY DATE(created_at) ORDER BY d ASC");
@@ -131,8 +139,8 @@ function buildAnalysisQuery(array $overrides): string {
     return http_build_query($params);
 }
 
-$pageTitle = '问卷分析';
-$pageSubtitle = $qnr ? '分析问卷「' . htmlspecialchars($qnr['title']) . '」' : '请选择一个问卷';
+$pageTitle = '问卷审核';
+$pageSubtitle = $qnr ? '审核问卷「' . htmlspecialchars($qnr['title']) . '」' : '请选择一个问卷';
 $currentPage = 'analysis';
 require __DIR__ . '/sidebar.php';
 ?>
@@ -157,7 +165,7 @@ require __DIR__ . '/sidebar.php';
                 <span class="tag tag-green">当前启用</span>
             <?php endif; ?>
             <a href="../index.php" target="_blank" class="action-link">预览前台 →</a>
-            <a href="index.php" class="action-link">仪表盘 →</a>
+            <a href="admin_charts.php<?php echo $qnrId ? '?questionnaire_id=' . $qnrId : ''; ?>" class="action-link">数据分析 →</a>
         </div>
         <?php if ($qnr): ?>
         <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -280,9 +288,9 @@ require __DIR__ . '/sidebar.php';
                 <thead>
                     <tr>
                         <th style="width:50px;">ID</th>
-                        <th>姓名</th>
-                        <th>手机号</th>
-                        <th>公司</th>
+                        <?php foreach ($answerColumns as $ac): ?>
+                            <th><?php echo htmlspecialchars(mb_strlen($ac['question_title']) > 10 ? mb_substr($ac['question_title'], 0, 10) . '…' : $ac['question_title']); ?></th>
+                        <?php endforeach; ?>
                         <th>状态</th>
                         <th>提交时间</th>
                         <th style="width:180px;">操作</th>
@@ -293,12 +301,27 @@ require __DIR__ . '/sidebar.php';
                         $rStatus = $resp['status'] ?? 'submitted';
                         $rStatusLabel = getResponseStatusLabel($rStatus);
                         $rStatusClass = getResponseStatusClass($rStatus);
+                        $respExtra = !empty($resp['extra_data']) ? json_decode($resp['extra_data'], true) : [];
                     ?>
                     <tr class="analysis-row" onclick="if(!event.target.closest('button,a')) location.href='admin_response_detail.php?id=<?php echo $resp['id']; ?>&back=analysis&qnr=<?php echo $qnrId; ?><?php echo $statusFilter ? '&status=' . urlencode($statusFilter) : ''; ?>'">
                         <td class="cell-id">#<?php echo $resp['id']; ?></td>
-                        <td class="cell-name"><?php echo htmlspecialchars($resp['name'] ?: '—'); ?></td>
-                        <td class="cell-phone"><?php echo htmlspecialchars($resp['phone'] ?: '—'); ?></td>
-                        <td class="cell-company"><?php echo htmlspecialchars(mb_strlen($resp['company'] ?? '') > 12 ? mb_substr($resp['company'], 0, 12) . '...' : ($resp['company'] ?: '—')); ?></td>
+                        <?php foreach ($answerColumns as $ac):
+                            $acKey = 'q_' . $ac['id'];
+                            $acVal = $respExtra[$acKey] ?? null;
+                            $acDisplay = '';
+                            if ($acVal !== null) {
+                                $v = is_array($acVal) ? ($acVal['value'] ?? '') : $acVal;
+                                if (is_string($v) && $v !== '' && (strpos($v, '[') === 0 || strpos($v, '{') === 0)) {
+                                    $decoded = json_decode($v, true);
+                                    $acDisplay = is_array($decoded) ? implode(', ', $decoded) : $v;
+                                } else {
+                                    $acDisplay = (string)$v;
+                                }
+                            }
+                            $acDisplay = $acDisplay !== '' ? htmlspecialchars(mb_strlen($acDisplay) > 15 ? mb_substr($acDisplay, 0, 15) . '...' : $acDisplay) : '<span class="rq-empty">—</span>';
+                        ?>
+                            <td class="cell-answer"><?php echo $acDisplay; ?></td>
+                        <?php endforeach; ?>
                         <td><span class="status-badge status-badge-sm <?php echo $rStatusClass; ?>"><?php echo $rStatusLabel; ?></span></td>
                         <td class="cell-time"><?php echo date('m-d H:i', strtotime($resp['created_at'])); ?></td>
                         <td class="cell-actions" onclick="event.stopPropagation()">
@@ -364,6 +387,7 @@ require __DIR__ . '/sidebar.php';
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="../script.js"></script>
 <script>
+// 提交趋势图
 new Chart(document.getElementById('analysisTrendChart'), {
     type: 'line',
     data: {

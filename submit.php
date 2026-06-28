@@ -11,6 +11,10 @@ $extraData = [];
 $fileQuestionIds = [];
 $signatureQuestionIds = []; // 签字题 ID 列表
 
+// 提前检测是否为重新提交（后续校验需用到）
+$existingResponseId = isset($_POST['response_id']) ? (int)$_POST['response_id'] : 0;
+$isResubmit = $existingResponseId > 0;
+
 // 获取问题列表（优先问卷模式，兼容旧版字段模式）
 $questionnaireId = isset($_POST['questionnaire_id']) ? (int)$_POST['questionnaire_id'] : 0;
 $usingQuestionnaire = false;
@@ -100,18 +104,35 @@ foreach ($questions as $q) {
             $agreed = !empty($_POST[$name . '_agree']);
             $sigData = $_POST[$name . '_sigdata'] ?? '';
             $empty = !$agreed || empty($sigData);
+            // 重新提交时如已有旧签名则跳过必填校验
+            if ($empty && $isResubmit) {
+                $empty = false; // 旧数据在后续合并逻辑中保留
+            }
         }
 
         // 签字题特殊校验
         if ($qType === 'signature') {
             $sigData = $_POST[$name . '_sigdata'] ?? '';
             $empty = empty($sigData);
+            // 重新提交时如已有旧签名则跳过必填校验
+            if ($empty && $isResubmit) {
+                $empty = false;
+            }
         }
         // 文件题必填校验
         if ($qType === 'file') {
             $empty = true;
             $fileKey = 'q_' . $qId;
-            if (isset($_FILES[$fileKey])) {
+            // 重新提交时检查是否已有旧附件
+            if ($isResubmit && $existingResponseId > 0) {
+                $chkStmt = $pdo->prepare('SELECT COUNT(*) as cnt FROM survey_attachments WHERE response_id = ? AND field_name = ? AND field_name NOT LIKE ?');
+                $chkStmt->execute([$existingResponseId, $fileKey, '%_thumb']);
+                $oldCnt = (int)$chkStmt->fetchColumn();
+                if ($oldCnt > 0) {
+                    $empty = false; // 已有旧文件，跳过必填校验
+                }
+            }
+            if ($empty && isset($_FILES[$fileKey])) {
                 $raw = $_FILES[$fileKey];
                 if (is_array($raw['name'])) {
                     foreach ($raw['error'] as $errCode) {
@@ -207,21 +228,32 @@ if (isSiteUserLogged() && $questionnaireId > 0) {
     }
 }
 
-// 问卷已关闭：拒绝提交
+// 问卷提交权限校验
 if ($questionnaireId > 0 && $assignmentId === 0) {
-    // 检查问卷是否存在但已关闭
-    $chkStmt = $pdo->prepare('SELECT is_active FROM questionnaires WHERE id = ?');
+    $chkStmt = $pdo->prepare('SELECT is_active, title FROM questionnaires WHERE id = ?');
     $chkStmt->execute([$questionnaireId]);
     $chkQnr = $chkStmt->fetch();
+
     if ($chkQnr && empty($chkQnr['is_active'])) {
+        // 问卷已关闭
         echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>该问卷已被管理员关闭，无法提交。</p><a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
+        exit;
     }
+
+    if ($chkQnr && !empty($chkQnr['is_active'])) {
+        // 问卷启用了但用户无有效分配，可能是：未登录 / 已提交过 / 未被分配
+        if (!isSiteUserLogged()) {
+            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>请先登录后再提交问卷。</p><a href="user/login.php" class="submit-btn" style="display:inline-block;text-decoration:none;">前往登录</a></div></div></body></html>';
+        } else {
+            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>您没有有效的问卷提交权限，可能原因：<br>1. 该问卷未分配给您<br>2. 您已提交过该问卷</p><a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
+        }
+        exit;
+    }
+
+    // 问卷不存在
+    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>问卷不存在。</p><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回首页</a></div></div></body></html>';
     exit;
 }
-
-// 检测是否为回退后重新提交
-$existingResponseId = isset($_POST['response_id']) ? (int)$_POST['response_id'] : 0;
-$isResubmit = $existingResponseId > 0;
 
 // 重新提交时，合并旧数据：签名信息保留原始，其余字段仅替换有变更的
 if ($isResubmit) {
@@ -232,10 +264,10 @@ if ($isResubmit) {
     if ($oldRow && !empty($oldRow['extra_data'])) {
         $oldExtraData = json_decode($oldRow['extra_data'], true) ?: [];
     }
-    // 签名类型字段始终保留旧数据
+    // 签名、文件类型字段始终保留旧数据
     foreach ($oldExtraData as $key => $oldVal) {
         $oldType = $oldVal['type'] ?? '';
-        if (in_array($oldType, ['signature', 'agreement_sign'])) {
+        if (in_array($oldType, ['signature', 'agreement_sign', 'file'])) {
             $extraData[$key] = $oldVal;
         }
     }
@@ -320,14 +352,31 @@ try {
         // 二次防御：数量截断
         $files = array_slice($files, 0, $fileCfg['max_count']);
 
-        // 重新提交时：如果有新文件上传，则删除旧附件；否则保留旧附件
-        if ($isResubmit && empty($files)) {
-            // 未上传新文件，保留已有附件
-            continue;
-        }
+        // 重新提交时的附件处理
+        if ($isResubmit) {
+            // 1. 处理用户明确删除的文件
+            $deletedIdsKey = $fileKey . '_deleted_ids';
+            if (!empty($_POST[$deletedIdsKey])) {
+                $deletedIds = array_map('intval', array_filter(explode(',', $_POST[$deletedIdsKey])));
+                if (!empty($deletedIds)) {
+                    $placeholders = implode(',', array_fill(0, count($deletedIds), '?'));
+                    $delStmt = $pdo->prepare("SELECT id, file_path FROM survey_attachments WHERE response_id = ? AND id IN ($placeholders)");
+                    $delStmt->execute(array_merge([$responseId], $deletedIds));
+                    while ($delAtt = $delStmt->fetch()) {
+                        $delPath = __DIR__ . '/' . $delAtt['file_path'];
+                        if (file_exists($delPath)) @unlink($delPath);
+                    }
+                    $delExec = $pdo->prepare("DELETE FROM survey_attachments WHERE response_id = ? AND id IN ($placeholders)");
+                    $delExec->execute(array_merge([$responseId], $deletedIds));
+                }
+            }
 
-        if ($isResubmit && !empty($files)) {
-            // 删除该字段的旧附件（含缩略图）
+            // 2. 没有新文件上传，保留已有附件
+            if (empty($files)) {
+                continue;
+            }
+
+            // 3. 有新文件上传，删除该字段的旧附件（含缩略图），替换为新的
             $delStmt = $pdo->prepare('SELECT file_path, stored_name FROM survey_attachments WHERE response_id = ? AND (field_name = ? OR field_name = ?)');
             $delStmt->execute([$responseId, $fileKey, $fileKey . '_thumb']);
             while ($oldAtt = $delStmt->fetch()) {
@@ -373,8 +422,33 @@ try {
         }
     }
 
-    // 手写签字处理 + PDF 生成（重新提交时跳过：签字信息保留原始数据）
-    if (!$isResubmit) {
+    // 手写签字处理 + PDF 生成
+    // 重新提交时：仅当用户提供了新签名（非占位符）时才处理，否则保留旧数据
+    $hasNewSignature = false;
+    foreach ($signatureQuestionIds as $qId => $sigInfo) {
+        $sigDataUrl = $sigInfo['sigdata'];
+        if (preg_match('#^data:image/(\w+);base64,(.+)$#', $sigDataUrl, $m)) {
+            $hasNewSignature = true;
+            break;
+        }
+    }
+    if (!$isResubmit || $hasNewSignature) {
+        // 重新提交且有新签名时，先删除旧签名文件
+        if ($isResubmit && $hasNewSignature) {
+            foreach ($signatureQuestionIds as $qId => $sigInfo) {
+                $delSigStmt = $pdo->prepare('SELECT file_path FROM survey_attachments WHERE response_id = ? AND field_name = ?');
+                $delSigStmt->execute([$responseId, 'q_' . $qId]);
+                while ($oldSig = $delSigStmt->fetch()) {
+                    $oldSigPath = __DIR__ . '/' . $oldSig['file_path'];
+                    if (file_exists($oldSigPath)) @unlink($oldSigPath);
+                }
+                $delSigExec = $pdo->prepare('DELETE FROM survey_attachments WHERE response_id = ? AND field_name = ?');
+                $delSigExec->execute([$responseId, 'q_' . $qId]);
+                // 同时删除 PDF 记录
+                $delSigExec->execute([$responseId, 'q_' . $qId . '_pdf']);
+            }
+        }
+
         $relDir = 'uploads/' . ($questionnaireId > 0 ? $questionnaireId : '0');
         foreach ($signatureQuestionIds as $qId => $sigInfo) {
             $sigDataUrl = $sigInfo['sigdata'];
@@ -422,12 +496,35 @@ try {
         }
     }
 
+    // 更新文件题的 extra_data 值为实际上传/保留的文件数
+    foreach ($fileQuestionIds as $qId => $fileCfg) {
+        $fileKey = 'q_' . $qId;
+        $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM survey_attachments WHERE response_id = ? AND field_name = ? AND field_name NOT LIKE '%_thumb' AND field_name NOT LIKE '%_pdf'");
+        $cntStmt->execute([$responseId, $fileKey]);
+        $fileCount = (int)$cntStmt->fetchColumn();
+        $extraData[$fileKey]['value'] = $fileCount > 0 ? '已上传 ' . $fileCount . ' 个文件' : '';
+    }
+
+    // 将更新后的 extra_data 写回数据库
+    $updateExtraStmt = $pdo->prepare('UPDATE survey_responses SET extra_data = ? WHERE id = ?');
+    $updateExtraStmt->execute([json_encode($extraData, JSON_UNESCAPED_UNICODE), $responseId]);
+
     $pdo->commit();
 } catch (\Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>系统错误，请稍后再试。</p><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
+    // 记录错误日志
+    $logDir = __DIR__ . '/uploads/logs';
+    if (!is_dir($logDir)) @mkdir($logDir, 0755, true);
+    $logMsg = '[' . date('Y-m-d H:i:s') . '] ' . $e->getMessage() . "\n";
+    $logMsg .= 'File: ' . $e->getFile() . ':' . $e->getLine() . "\n";
+    $logMsg .= 'Trace: ' . $e->getTraceAsString() . "\n";
+    $logMsg .= 'POST: ' . json_encode($_POST, JSON_UNESCAPED_UNICODE) . "\n";
+    $logMsg .= "---\n";
+    @file_put_contents($logDir . '/submit_error.log', $logMsg, FILE_APPEND);
+
+    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>系统错误，请稍后再试。如问题持续，请联系管理员。</p><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
     exit;
 }
 

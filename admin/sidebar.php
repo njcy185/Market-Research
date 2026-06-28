@@ -9,9 +9,9 @@ $pageTitle = $pageTitle ?? '管理后台';
 $menuItems = [
     'dashboard'      => ['name' => '仪表盘',   'icon' => '📊', 'url' => 'index.php'],
     'questionnaires' => ['name' => '问卷管理', 'icon' => '📋', 'url' => 'questionnaires.php'],
-    'analysis'       => ['name' => '问卷分析', 'icon' => '🔍', 'url' => 'admin_analysis.php'],
+    'analysis'       => ['name' => '问卷审核', 'icon' => '🔍', 'url' => 'admin_analysis.php'],
     'users'          => ['name' => '用户管理', 'icon' => '👤', 'url' => 'admin_users.php'],
-    'charts'         => ['name' => '图表统计', 'icon' => '📈', 'url' => 'admin_charts.php'],
+    'charts'         => ['name' => '数据分析', 'icon' => '📈', 'url' => 'admin_charts.php'],
     'settings'       => ['name' => '网站设置', 'icon' => '🔧', 'url' => 'admin_site_settings.php'],
 ];
 ?><!DOCTYPE html>

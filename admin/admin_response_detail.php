@@ -215,19 +215,43 @@ require __DIR__ . '/sidebar.php';
 <?php endif; ?>
 
 <!-- 附件 -->
-<?php if (!empty($attachments)): ?>
+<?php
+// 过滤掉系统生成的缩略图和PDF（仅展示用户上传的原始文件）
+$displayAttachments = [];
+foreach ($attachments as $att) {
+    $fn = $att['field_name'] ?? '';
+    // 跳过系统自动生成的缩略图和签名PDF
+    if (preg_match('/_(thumb|pdf)$/', $fn)) continue;
+    $displayAttachments[] = $att;
+}
+if (!empty($displayAttachments)):
+    $imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+?>
 <div class="dashboard-card" style="margin-bottom:20px;">
     <div class="card-header">
-        <h3>📎 附件 (<?php echo count($attachments); ?>)</h3>
+        <h3>📎 附件 (<?php echo count($displayAttachments); ?>)</h3>
     </div>
     <div class="card-body">
         <div class="attachment-list">
-            <?php foreach ($attachments as $att): ?>
-                <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" class="attachment-item">
-                    <span class="attachment-icon">📎</span>
-                    <span class="attachment-name"><?php echo htmlspecialchars($att['original_name']); ?></span>
-                    <span class="attachment-size"><?php echo htmlspecialchars($att['field_name']); ?></span>
-                </a>
+            <?php foreach ($displayAttachments as $att): 
+                $ext = strtolower(pathinfo($att['original_name'], PATHINFO_EXTENSION));
+                $isImage = in_array($ext, $imageExts);
+            ?>
+                <?php if ($isImage): ?>
+                    <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" class="attachment-item attachment-item-image">
+                        <img src="../view_attachment.php?id=<?php echo $att['id']; ?>" alt="<?php echo htmlspecialchars($att['original_name']); ?>" class="attachment-thumb">
+                        <div class="attachment-item-info">
+                            <span class="attachment-name"><?php echo htmlspecialchars($att['original_name']); ?></span>
+                            <span class="attachment-size">点击查看原图</span>
+                        </div>
+                    </a>
+                <?php else: ?>
+                    <a href="../view_attachment.php?id=<?php echo $att['id']; ?>" target="_blank" class="attachment-item">
+                        <span class="attachment-icon">📎</span>
+                        <span class="attachment-name"><?php echo htmlspecialchars($att['original_name']); ?></span>
+                        <span class="attachment-size"><?php echo htmlspecialchars($att['field_name']); ?></span>
+                    </a>
+                <?php endif; ?>
             <?php endforeach; ?>
         </div>
     </div>

@@ -17,6 +17,16 @@ class SimplePDF
     private static $localTmpDir = null;
 
     /**
+     * 检测 GD 扩展是否可用
+     */
+    public static function isGDAvailable(): bool
+    {
+        return function_exists('imagecreatetruecolor')
+            && function_exists('imagecreatefromjpeg')
+            && function_exists('imagejpeg');
+    }
+
+    /**
      * 设置本地临时目录
      */
     public static function setTempDir(string $dir): void
@@ -73,6 +83,10 @@ class SimplePDF
      */
     public function renderTextToImage(string $text, string $fontPath, int $fontSize, int $width, int &$outHeight): \GdImage
     {
+        if (!self::isGDAvailable()) {
+            throw new \RuntimeException('GD 扩展未启用，无法生成图片');
+        }
+
         $lineHeight = (int)($fontSize * 1.7);
         $marginX = 30;
         $marginY = 30;
@@ -149,6 +163,10 @@ class SimplePDF
      */
     public function addFullPageImage(\GdImage $baseImage, ?\GdImage $sigImage = null, int $sigW = 200, int $sigH = 80, int $pageNum = 1): void
     {
+        if (!self::isGDAvailable()) {
+            throw new \RuntimeException('GD 扩展未启用，无法合成图片');
+        }
+
         $baseW = imagesx($baseImage);
         $baseH = imagesy($baseImage);
         $finalW = $baseW;

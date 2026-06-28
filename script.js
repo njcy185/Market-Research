@@ -84,7 +84,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (!firstError) firstError = input;
                     }
                 } else if (input.type === 'file') {
-                    if (!input.files || input.files.length === 0) {
+                    // 检查是否有未删除的已有文件
+                    var existingItems = currentEl.querySelectorAll('.existing-file-item:not(.deleted)');
+                    if (existingItems.length === 0 && (!input.files || input.files.length === 0)) {
                         valid = false;
                         input.style.borderColor = '#e53935';
                         if (!firstError) firstError = input;
@@ -438,6 +440,33 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ==============================
+    // 编辑模式 - 已有文件删除按钮
+    // ==============================
+    var existingFileDeleteBtns = document.querySelectorAll('.existing-file-delete-btn');
+    existingFileDeleteBtns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            var item = this.closest('.existing-file-item');
+            var fieldName = this.getAttribute('data-field');
+            var attId = this.getAttribute('data-attachment-id');
+            if (!item || !fieldName) return;
+
+            // 标记为已删除
+            item.classList.add('deleted');
+            this.disabled = true;
+            this.textContent = '✓';
+
+            // 更新隐藏的删除ID列表
+            var deletedInput = document.querySelector('input[name="' + fieldName + '_deleted_ids"]');
+            if (deletedInput) {
+                var ids = deletedInput.value ? deletedInput.value.split(',') : [];
+                if (ids.indexOf(attId) === -1) ids.push(attId);
+                deletedInput.value = ids.join(',');
+            }
+        });
+    });
+
+    // ==============================
     // 条件显示逻辑（任意题型通用属性）
     // ==============================
     function evaluateLogicConditions() {
@@ -448,20 +477,21 @@ document.addEventListener('DOMContentLoaded', function () {
             var dependsOn = group.getAttribute('data-logic-depends');
             var dependsValue = group.getAttribute('data-logic-value');
             var dependsOp = group.getAttribute('data-logic-op') || 'equals';
-            if (!dependsOn || !dependsValue) return;
+            if (!dependsOn || dependsValue === null || dependsValue === undefined) return;
 
-            // 查找依赖的题目
-            var sourceInputs = document.querySelectorAll('[name="' + dependsOn + '"]');
+            // 查找依赖的题目（兼容 checkbox 的 [] 后缀、radio 组、select 等）
+            var sourceInputs = document.querySelectorAll('[name="' + dependsOn + '"], [name="' + dependsOn + '[]"]');
             var matched = false;
 
             // 处理 radio/checkbox 组：检测哪一项被选中
             if (sourceInputs.length > 0 && (sourceInputs[0].type === 'radio' || sourceInputs[0].type === 'checkbox')) {
-                // radio 单选：取 checked 的 value
+                // radio 单选 / checkbox 多选：取 checked 的 value
                 sourceInputs.forEach(function (input) {
                     if (input.checked) {
-                        if (dependsOp === 'equals' && input.value === dependsValue) matched = true;
-                        else if (dependsOp === 'not_equals' && input.value !== dependsValue) matched = true;
-                        else if (dependsOp === 'contains' && input.value.indexOf(dependsValue) >= 0) matched = true;
+                        var cmpVal = input.value;
+                        if (dependsOp === 'equals' && cmpVal === dependsValue) matched = true;
+                        else if (dependsOp === 'not_equals' && cmpVal !== dependsValue) matched = true;
+                        else if (dependsOp === 'contains' && cmpVal.indexOf(dependsValue) >= 0) matched = true;
                     }
                 });
             } else if (sourceInputs.length > 0) {
@@ -671,7 +701,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // 暴露给全局提交流程
         canvas.sigSave = saveSigToInput;
         canvas.sigShowPreview = showSigPreview;
-        canvas.sigHasDrawn = function () { return hasDrawn; };
+        canvas.sigHasDrawn = function () { return hasDrawn || canvas.getAttribute('data-has-existing-sig') === '1'; };
         canvas.sigGetHiddenInput = function () { return hiddenInput; };
 
         // 确认签字按钮

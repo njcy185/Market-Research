@@ -4096,6 +4096,68 @@ body {
     flex-shrink: 0;
 }
 
+/* 附件缩略图 */
+.attachment-item-image {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 12px;
+}
+
+.attachment-thumb {
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+    max-height: 150px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #e8e8e8;
+}
+
+.attachment-thumb-table {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid #e8e8e8;
+    vertical-align: middle;
+}
+
+.attachment-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* 编辑页附件列表 */
+.edit-attachment-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.edit-attachment-image-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    color: #1a73e8;
+    font-size: 13px;
+    max-width: 160px;
+}
+
+.edit-attachment-image-item:hover .attachment-thumb {
+    border-color: #1a73e8;
+}
+
+.edit-attachment-name {
+    text-align: center;
+    word-break: break-all;
+    line-height: 1.3;
+}
+
 /* 审核操作 */
 .review-actions {
     display: flex;
@@ -4252,21 +4314,10 @@ a.stat-card:hover {
     font-family: monospace;
 }
 
-.cell-name {
-    font-weight: 600;
-    color: #333;
-}
-
-.cell-phone {
-    color: #666;
-    font-family: monospace;
+.cell-answer {
+    color: #555;
     font-size: 12px;
-}
-
-.cell-company {
-    color: #888;
-    font-size: 12px;
-    max-width: 120px;
+    max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -4314,6 +4365,114 @@ a.stat-card:hover {
 }
 
 /* ==============================
+   编辑模式 - 已有附件展示
+   ============================== */
+
+.existing-files-section {
+    background: #f8f9fb;
+    border: 1.5px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+}
+
+.existing-files-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.existing-files-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.existing-file-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #fff;
+    border: 1px solid #e8eaed;
+    border-radius: 8px;
+    font-size: 13px;
+    transition: all 0.2s;
+    max-width: 280px;
+}
+
+.existing-file-item:hover {
+    border-color: #d0d5dd;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+
+.existing-file-thumb {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #eee;
+    flex-shrink: 0;
+}
+
+.existing-file-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    background: #f0f4ff;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.existing-file-name {
+    flex: 1;
+    min-width: 0;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.existing-file-delete-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid #ddd;
+    background: #fff;
+    color: #999;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+    line-height: 1;
+    transition: all 0.15s;
+}
+
+.existing-file-delete-btn:hover {
+    background: #fce4e4;
+    border-color: #e53935;
+    color: #e53935;
+}
+
+.existing-file-item.deleted {
+    opacity: 0.4;
+    text-decoration: line-through;
+    pointer-events: none;
+}
+
+/* ==============================
    条件显示逻辑（任意题型通用属性）
    ============================== */
 
@@ -4342,4 +4501,228 @@ a.stat-card:hover {
     background: #fff8e1;
     color: #e37400;
     border: 1px solid #ffc107;
+}
+
+/* ==============================
+   数据分析模块
+   ============================== */
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+}
+
+.chart-card {
+    background: #fff;
+    border: 1px solid #eef0f3;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.25s;
+}
+
+.chart-card:hover {
+    border-color: #d0d5dd;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+
+.chart-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #fafbfc;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    user-select: none;
+    gap: 8px;
+}
+
+.chart-card-header:hover {
+    background: #f3f5f8;
+}
+
+.chart-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.chart-card-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e8f0fe;
+    color: #1a73e8;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.chart-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+
+.chart-card-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.chart-badge-radio, .chart-badge-select {
+    background: #e8f0fe;
+    color: #1a73e8;
+}
+
+.chart-badge-checkbox {
+    background: #e6f4ea;
+    color: #1e7e34;
+}
+
+.chart-badge-rating {
+    background: #fef7e0;
+    color: #e37400;
+}
+
+.chart-badge-matrix {
+    background: #f3e8fd;
+    color: #8e24aa;
+}
+
+.chart-badge-sort {
+    background: #fce4ec;
+    color: #c51162;
+}
+
+.chart-card-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.chart-card-count {
+    font-size: 12px;
+    color: #999;
+}
+
+.chart-collapse-icon {
+    font-size: 10px;
+    color: #bbb;
+    transition: transform 0.25s;
+}
+
+.chart-collapsed .chart-collapse-icon {
+    transform: rotate(-90deg);
+}
+
+.chart-card-body {
+    padding: 16px;
+    transition: all 0.3s;
+}
+
+.chart-collapsed .chart-card-body {
+    display: none;
+}
+
+.chart-wrapper {
+    position: relative;
+    height: 260px;
+    margin-bottom: 16px;
+}
+
+.chart-legend-table {
+    border-top: 1px solid #f5f5f5;
+    padding-top: 12px;
+}
+
+.chart-legend-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.chart-legend-table th {
+    font-size: 11px;
+    font-weight: 600;
+    color: #999;
+    padding: 4px 8px;
+    text-align: left;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.chart-legend-table td {
+    font-size: 12px;
+    color: #555;
+    padding: 6px 8px;
+    border-bottom: 1px solid #fafafa;
+    vertical-align: middle;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.legend-bar-wrap {
+    display: inline-block;
+    width: 100%;
+    max-width: 60px;
+    height: 6px;
+    background: #f0f0f0;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+    overflow: hidden;
+}
+
+.legend-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+    min-width: 2px;
+}
+
+.legend-pct {
+    font-size: 11px;
+    color: #888;
+    vertical-align: middle;
+    width: 36px;
+    display: inline-block;
+    text-align: right;
+}
+
+.chart-avg-score {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    min-width: 36px;
+    text-align: center;
+}
+
+@media (max-width: 900px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
 }

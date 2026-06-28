@@ -285,7 +285,7 @@ function generateSignaturePDF(PDO $pdo, string $agreementText, string $signature
 
         // 2. 处理签名图片
         $sigImg = null;
-        if (file_exists($signaturePngPath)) {
+        if (file_exists($signaturePngPath) && function_exists('imagecreatefrompng')) {
             $sigImg = @imagecreatefrompng($signaturePngPath);
             if (!$sigImg) $sigImg = null;
         }
@@ -293,8 +293,8 @@ function generateSignaturePDF(PDO $pdo, string $agreementText, string $signature
         // 3. 合并为整页图片
         $pdf->addFullPageImage($textImg, $sigImg);
 
-        if ($sigImg) imagedestroy($sigImg);
-        imagedestroy($textImg);
+        if ($sigImg && function_exists('imagedestroy')) imagedestroy($sigImg);
+        if (function_exists('imagedestroy')) imagedestroy($textImg);
 
         // 4. 输出 PDF
         $pdfDir = $outputDir . '/signatures';
@@ -498,9 +498,25 @@ function getUploadDir(int $questionnaireId): string
  */
 function generateThumbnail(string $sourcePath, string $outputDir, int $maxW = 200, int $maxH = 200): ?string
 {
+    // GD 扩展不可用时降级：不生成缩略图，但不中断流程
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagecreatefromjpeg')) {
+        return null;
+    }
+
     $ext = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
     $supported = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
     if (!in_array($ext, $supported)) return null;
+
+    // 检测具体格式的加载函数是否可用
+    $formatFuncMap = [
+        'jpg'  => 'imagecreatefromjpeg',
+        'jpeg' => 'imagecreatefromjpeg',
+        'png'  => 'imagecreatefrompng',
+        'gif'  => 'imagecreatefromgif',
+        'webp' => 'imagecreatefromwebp',
+    ];
+    $loadFunc = $formatFuncMap[$ext] ?? null;
+    if ($loadFunc === null || !function_exists($loadFunc)) return null;
 
     // 根据类型创建源图像
     $srcImg = null;
