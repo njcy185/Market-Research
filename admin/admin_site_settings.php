@@ -7,15 +7,85 @@ $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheck();
+
+    // 文件上传处理
+    $uploadDir = PROJECT_ROOT . '/uploads/site';
+    if (!is_dir($uploadDir)) { mkdir($uploadDir, 0755, true); }
+
+    // 获取当前设置（用于保留未上传的旧值）
+    $currentSettings = getSiteSettings($pdo);
+
     $data = [
         'site_title'       => trim($_POST['site_title'] ?? ''),
         'site_description' => trim($_POST['site_description'] ?? ''),
         'footer_record'    => trim($_POST['footer_record'] ?? ''),
         'copyright'        => trim($_POST['copyright'] ?? ''),
         'closed_message'   => trim($_POST['closed_message'] ?? ''),
+        'site_logo'        => $currentSettings['site_logo'] ?? '',
+        'site_icon'        => $currentSettings['site_icon'] ?? '',
     ];
-    saveSiteSettings($pdo, $data);
-    $success = '设置已保存';
+
+    // 处理 Logo 上传
+    if (!empty($_FILES['site_logo_file']['name']) && $_FILES['site_logo_file']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['site_logo_file']['name'], PATHINFO_EXTENSION));
+        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
+        if (in_array($ext, $allowed) && $_FILES['site_logo_file']['size'] <= 2 * 1024 * 1024) {
+            $newName = 'logo_' . date('YmdHis') . '.' . $ext;
+            $dest = $uploadDir . '/' . $newName;
+            if (move_uploaded_file($_FILES['site_logo_file']['tmp_name'], $dest)) {
+                // 删除旧 logo
+                if (!empty($currentSettings['site_logo'])) {
+                    $oldPath = PROJECT_ROOT . '/' . ltrim($currentSettings['site_logo'], '/');
+                    if (file_exists($oldPath)) @unlink($oldPath);
+                }
+                $data['site_logo'] = 'uploads/site/' . $newName;
+            }
+        } elseif (!in_array($ext, $allowed)) {
+            $error = 'Logo 格式不支持，允许：JPG、PNG、GIF、WebP、SVG';
+        } else {
+            $error = 'Logo 文件大小不能超过 2MB';
+        }
+    }
+    if (isset($_POST['remove_logo']) && $_POST['remove_logo'] === '1') {
+        if (!empty($currentSettings['site_logo'])) {
+            $oldPath = PROJECT_ROOT . '/' . ltrim($currentSettings['site_logo'], '/');
+            if (file_exists($oldPath)) @unlink($oldPath);
+        }
+        $data['site_logo'] = '';
+    }
+
+    // 处理 Icon 上传
+    if (!empty($_FILES['site_icon_file']['name']) && $_FILES['site_icon_file']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['site_icon_file']['name'], PATHINFO_EXTENSION));
+        $allowed = ['ico', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'];
+        if (in_array($ext, $allowed) && $_FILES['site_icon_file']['size'] <= 1 * 1024 * 1024) {
+            $newName = 'favicon_' . date('YmdHis') . '.' . $ext;
+            $dest = $uploadDir . '/' . $newName;
+            if (move_uploaded_file($_FILES['site_icon_file']['tmp_name'], $dest)) {
+                if (!empty($currentSettings['site_icon'])) {
+                    $oldPath = PROJECT_ROOT . '/' . ltrim($currentSettings['site_icon'], '/');
+                    if (file_exists($oldPath)) @unlink($oldPath);
+                }
+                $data['site_icon'] = 'uploads/site/' . $newName;
+            }
+        } elseif (!in_array($ext, $allowed)) {
+            $error = 'Icon 格式不支持，允许：ICO、PNG、JPG、GIF、WebP、SVG';
+        } else {
+            $error = 'Icon 文件大小不能超过 1MB';
+        }
+    }
+    if (isset($_POST['remove_icon']) && $_POST['remove_icon'] === '1') {
+        if (!empty($currentSettings['site_icon'])) {
+            $oldPath = PROJECT_ROOT . '/' . ltrim($currentSettings['site_icon'], '/');
+            if (file_exists($oldPath)) @unlink($oldPath);
+        }
+        $data['site_icon'] = '';
+    }
+
+    if (!$error) {
+        saveSiteSettings($pdo, $data);
+        $success = '设置已保存';
+    }
 }
 
 $settings = getSiteSettings($pdo);
@@ -36,7 +106,7 @@ require __DIR__ . '/sidebar.php';
         <div class="dashboard-card">
             <div class="card-header"><h3>🌐 网站信息</h3></div>
             <div class="card-body">
-                <form method="post">
+                <form method="post" id="settingsForm" enctype="multipart/form-data">
                     <?php echo csrfField(); ?>
                     <div class="form-group">
                         <label class="form-label">网站标题 <span class="required-mark">*</span></label>
@@ -45,6 +115,58 @@ require __DIR__ . '/sidebar.php';
                     <div class="form-group">
                         <label class="form-label">网站描述</label>
                         <input type="text" name="site_description" value="<?php echo htmlspecialchars($settings['site_description'] ?? ''); ?>" class="form-input" placeholder="SEO 描述，用于搜索引擎">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">网站 Logo</label>
+                        <div class="logo-upload-row">
+                            <div class="logo-preview-box" id="logoPreviewBox">
+                                <?php if (!empty($settings['site_logo'])): ?>
+                                <img src="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $settings['site_logo']); ?>" alt="Logo 预览" class="logo-preview-img" id="logoPreviewImg">
+                                <?php else: ?>
+                                <div class="logo-placeholder" id="logoPlaceholder">
+                                    <span class="logo-placeholder-icon">🖼️</span>
+                                    <span class="logo-placeholder-text">暂无 Logo</span>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="logo-upload-actions">
+                                <label class="logo-upload-btn">
+                                    📁 <?php echo !empty($settings['site_logo']) ? '更换 Logo' : '上传 Logo'; ?>
+                                    <input type="file" name="site_logo_file" accept="image/*" class="logo-file-input" id="logoFileInput" style="display:none;">
+                                </label>
+                                <?php if (!empty($settings['site_logo'])): ?>
+                                <button type="button" class="logo-remove-btn" id="logoRemoveBtn" title="删除 Logo">🗑️ 删除</button>
+                                <input type="hidden" name="remove_logo" id="removeLogoFlag" value="0">
+                                <?php endif; ?>
+                                <span class="logo-upload-hint">建议尺寸 200×60 px，支持 JPG/PNG/GIF/WebP/SVG，≤ 2MB</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">网站图标（Favicon）</label>
+                        <div class="logo-upload-row">
+                            <div class="logo-preview-box logo-preview-box-icon" id="iconPreviewBox">
+                                <?php if (!empty($settings['site_icon'])): ?>
+                                <img src="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $settings['site_icon']); ?>" alt="Icon 预览" class="logo-preview-img" id="iconPreviewImg">
+                                <?php else: ?>
+                                <div class="logo-placeholder" id="iconPlaceholder">
+                                    <span class="logo-placeholder-icon">⭐</span>
+                                    <span class="logo-placeholder-text">暂无图标</span>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="logo-upload-actions">
+                                <label class="logo-upload-btn">
+                                    📁 <?php echo !empty($settings['site_icon']) ? '更换图标' : '上传图标'; ?>
+                                    <input type="file" name="site_icon_file" accept="image/*,.ico" class="logo-file-input" id="iconFileInput" style="display:none;">
+                                </label>
+                                <?php if (!empty($settings['site_icon'])): ?>
+                                <button type="button" class="logo-remove-btn" id="iconRemoveBtn" title="删除图标">🗑️ 删除</button>
+                                <input type="hidden" name="remove_icon" id="removeIconFlag" value="0">
+                                <?php endif; ?>
+                                <span class="logo-upload-hint">建议 32×32 px，支持 ICO/PNG/JPG/SVG，≤ 1MB</span>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">版权信息</label>
@@ -56,6 +178,46 @@ require __DIR__ . '/sidebar.php';
                     </div>
                     <button type="submit" class="submit-btn" style="flex:none;padding:10px 28px;">💾 保存设置</button>
                 </form>
+            </div>
+        </div>
+
+        <!-- 系统消息 -->
+        <div class="dashboard-card">
+            <div class="card-header">
+                <h3>📢 系统消息</h3>
+                <span class="sys-message-badge" id="msgPreviewBadge">预览</span>
+            </div>
+            <div class="card-body">
+                <div class="sys-message-intro">
+                    <p>配置系统在不同场景下向前台用户展示的提示消息。支持纯文本格式，将在对应页面中醒目展示。</p>
+                </div>
+                <div class="sys-message-form">
+                    <div class="sys-message-item">
+                        <div class="sys-msg-header">
+                            <span class="sys-msg-icon">🚫</span>
+                            <span class="sys-msg-label">问卷关闭提示语</span>
+                            <span class="sys-msg-scene">场景：问卷被管理员停用时，用户访问前端页面显示</span>
+                        </div>
+                        <textarea name="closed_message" class="sys-msg-textarea" rows="4"
+                            placeholder="请输入问卷关闭时的提示消息，例如：该问卷已被管理员关闭，暂时无法填写。如有疑问请联系管理员。"
+                            data-preview="msgPreviewClosed"><?php echo htmlspecialchars($settings['closed_message'] ?? ''); ?></textarea>
+                        <div class="sys-msg-preview" id="msgPreviewClosed" style="display:none;">
+                            <div class="sys-msg-preview-card">
+                                <div class="sys-msg-preview-inner">
+                                    <div class="msg-preview-icon">🚫</div>
+                                    <div class="msg-preview-body">
+                                        <h4>问卷已关闭</h4>
+                                        <p class="msg-preview-text"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sys-msg-hint">
+                            <span>💡 留空则使用默认提示语："该问卷已被管理员关闭，暂时无法填写。如有疑问请联系管理员。"</span>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" form="settingsForm" class="submit-btn" style="flex:none;padding:10px 28px;margin-top:8px;">💾 保存系统消息</button>
             </div>
         </div>
 
@@ -302,5 +464,133 @@ function toggleAllSysSections() {
 
     </div>
 </div>
+
+<script>
+// Logo / Icon 预览
+document.addEventListener('DOMContentLoaded', function() {
+    // Logo 预览
+    var logoInput = document.getElementById('logoFileInput');
+    var logoPreview = document.getElementById('logoPreviewImg');
+    var logoPlaceholder = document.getElementById('logoPlaceholder');
+    var logoBox = document.getElementById('logoPreviewBox');
+    var logoRemoveBtn = document.getElementById('logoRemoveBtn');
+    var removeLogoFlag = document.getElementById('removeLogoFlag');
+
+    if (logoInput) {
+        logoInput.addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                if (logoPreview) {
+                    logoPreview.src = ev.target.result;
+                    logoPreview.style.display = '';
+                }
+                if (logoPlaceholder) logoPlaceholder.style.display = 'none';
+                if (removeLogoFlag) removeLogoFlag.value = '0';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    if (logoRemoveBtn) {
+        logoRemoveBtn.addEventListener('click', function() {
+            if (removeLogoFlag) removeLogoFlag.value = '1';
+            if (logoPreview) logoPreview.style.display = 'none';
+            if (logoPlaceholder) logoPlaceholder.style.display = '';
+            logoInput.value = '';
+        });
+    }
+
+    // Icon 预览
+    var iconInput = document.getElementById('iconFileInput');
+    var iconPreview = document.getElementById('iconPreviewImg');
+    var iconPlaceholder = document.getElementById('iconPlaceholder');
+    var iconRemoveBtn = document.getElementById('iconRemoveBtn');
+    var removeIconFlag = document.getElementById('removeIconFlag');
+
+    if (iconInput) {
+        iconInput.addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                if (iconPreview) {
+                    iconPreview.src = ev.target.result;
+                    iconPreview.style.display = '';
+                }
+                if (iconPlaceholder) iconPlaceholder.style.display = 'none';
+                if (removeIconFlag) removeIconFlag.value = '0';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    if (iconRemoveBtn) {
+        iconRemoveBtn.addEventListener('click', function() {
+            if (removeIconFlag) removeIconFlag.value = '1';
+            if (iconPreview) iconPreview.style.display = 'none';
+            if (iconPlaceholder) iconPlaceholder.style.display = '';
+            iconInput.value = '';
+        });
+    }
+});
+
+// 系统消息预览
+document.addEventListener('DOMContentLoaded', function() {
+    var textareas = document.querySelectorAll('.sys-msg-textarea');
+    textareas.forEach(function(ta) {
+        var previewId = ta.getAttribute('data-preview');
+        var preview = document.getElementById(previewId);
+        if (!preview) return;
+
+        // 初始状态：有内容时显示预览
+        if (ta.value.trim()) {
+            updatePreview(ta, preview);
+            preview.style.display = '';
+        }
+
+        ta.addEventListener('input', function() {
+            updatePreview(ta, preview);
+        });
+
+        ta.addEventListener('focus', function() {
+            preview.style.display = '';
+            updatePreview(ta, preview);
+        });
+
+        ta.addEventListener('blur', function() {
+            if (!ta.value.trim()) {
+                preview.style.display = 'none';
+            }
+        });
+    });
+
+    // 预览徽章点击
+    var badge = document.getElementById('msgPreviewBadge');
+    if (badge) {
+        badge.addEventListener('click', function() {
+            var previews = document.querySelectorAll('.sys-msg-preview');
+            var anyHidden = false;
+            previews.forEach(function(p) {
+                if (p.style.display === 'none') anyHidden = true;
+            });
+            previews.forEach(function(p) {
+                var ta = document.querySelector('[data-preview="' + p.id + '"]');
+                if (ta) {
+                    p.style.display = anyHidden ? '' : 'none';
+                    updatePreview(ta, p);
+                }
+            });
+            badge.textContent = anyHidden ? '隐藏预览' : '预览';
+        });
+    }
+
+    function updatePreview(ta, preview) {
+        var textEl = preview.querySelector('.msg-preview-text');
+        if (textEl) {
+            textEl.textContent = ta.value.trim() || '（留空将使用默认提示语）';
+        }
+    }
+});
+</script>
 
 <?php require __DIR__ . '/sidebar_close.php'; ?>

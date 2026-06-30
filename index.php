@@ -4,7 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title><?php echo htmlspecialchars(getSiteSettings($pdo)['site_title']); ?></title>
+    <?php
+    $siteSettings = getSiteSettings($pdo);
+    if (!empty($siteSettings['site_icon'])): ?>
+    <link rel="icon" type="image/<?php echo pathinfo($siteSettings['site_icon'], PATHINFO_EXTENSION) === 'ico' ? 'x-icon' : pathinfo($siteSettings['site_icon'], PATHINFO_EXTENSION); ?>" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $siteSettings['site_icon']); ?>">
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $siteSettings['site_icon']); ?>">
+    <?php endif; ?>
+    <title><?php echo htmlspecialchars($siteSettings['site_title']); ?></title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -86,13 +92,16 @@
         }
         ?>
 
-        <?php if ($isLoggedIn && $currentAssignment && !$activeQnr): ?>
+        <?php if ($isLoggedIn && $currentAssignment && !$activeQnr): 
+            $siteSettings = getSiteSettings($pdo);
+            $closedMsg = !empty($siteSettings['closed_message']) ? $siteSettings['closed_message'] : '该问卷已被管理员关闭，暂时无法填写。如有疑问请联系管理员。';
+        ?>
             <!-- 问卷已关闭提示 -->
             <div class="status-notice-card status-notice-closed">
                 <div class="status-notice-icon">🚫</div>
                 <div class="status-notice-content">
                     <h3>问卷已关闭</h3>
-                    <p>该问卷已被管理员关闭，暂时无法填写。如有疑问请联系管理员。</p>
+                    <p><?php echo nl2br(htmlspecialchars($closedMsg)); ?></p>
                 </div>
             </div>
             <div style="text-align:center;margin-top:20px;">

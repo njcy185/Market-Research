@@ -28,6 +28,10 @@ $settings = getSiteSettings($pdo);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <?php if (!empty($settings['site_icon'])): ?>
+    <link rel="icon" type="image/<?php echo pathinfo($settings['site_icon'], PATHINFO_EXTENSION) === 'ico' ? 'x-icon' : pathinfo($settings['site_icon'], PATHINFO_EXTENSION); ?>" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $settings['site_icon']); ?>">
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $settings['site_icon']); ?>">
+    <?php endif; ?>
     <title>登录 - <?php echo htmlspecialchars($settings['site_title']); ?></title>
     <link rel="stylesheet" href="../style.css">
 </head>

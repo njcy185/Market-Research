@@ -99,7 +99,9 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
     `site_description` VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'SEO网站描述',
     `footer_record` VARCHAR(255) NOT NULL DEFAULT '',
     `copyright` VARCHAR(255) NOT NULL DEFAULT '',
-    `closed_message` TEXT DEFAULT NULL COMMENT '问卷关闭提示语'
+    `closed_message` TEXT DEFAULT NULL COMMENT '问卷关闭提示语',
+    `site_logo` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '网站Logo图片路径',
+    `site_icon` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '网站Favicon图标路径'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO `site_settings` (`id`, `site_title`, `site_description`, `footer_record`, `copyright`)

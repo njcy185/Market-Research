@@ -38,18 +38,24 @@ function getSiteSettings(PDO $pdo): array
     $stmt = $pdo->prepare('SELECT * FROM site_settings WHERE id = 1');
     $stmt->execute();
     $row = $stmt->fetch();
-    return $row ?: [
+    $defaults = [
         'site_title'       => '市场调研系统',
         'site_description' => '',
         'footer_record'    => '',
         'copyright'        => '',
         'closed_message'   => '',
+        'site_logo'        => '',
+        'site_icon'        => '',
     ];
+    if ($row) {
+        return array_merge($defaults, $row);
+    }
+    return $defaults;
 }
 
 function saveSiteSettings(PDO $pdo, array $data): void
 {
-    $cols = ['site_title', 'site_description', 'footer_record', 'copyright', 'closed_message'];
+    $cols = ['site_title', 'site_description', 'footer_record', 'copyright', 'closed_message', 'site_logo', 'site_icon'];
     $values = [];
     $setParts = [];
     foreach ($cols as $c) {

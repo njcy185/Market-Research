@@ -19,6 +19,12 @@ $menuItems = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <?php
+    $adminSiteSettings = getSiteSettings($pdo);
+    if (!empty($adminSiteSettings['site_icon'])): ?>
+    <link rel="icon" type="image/<?php echo pathinfo($adminSiteSettings['site_icon'], PATHINFO_EXTENSION) === 'ico' ? 'x-icon' : pathinfo($adminSiteSettings['site_icon'], PATHINFO_EXTENSION); ?>" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $adminSiteSettings['site_icon']); ?>">
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $adminSiteSettings['site_icon']); ?>">
+    <?php endif; ?>
     <title><?php echo htmlspecialchars($pageTitle); ?> - 管理后台</title>
     <link rel="stylesheet" href="../style.css">
 </head>

@@ -30,6 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php
+    $loginSettings = getSiteSettings($pdo);
+    if (!empty($loginSettings['site_icon'])): ?>
+    <link rel="icon" type="image/<?php echo pathinfo($loginSettings['site_icon'], PATHINFO_EXTENSION) === 'ico' ? 'x-icon' : pathinfo($loginSettings['site_icon'], PATHINFO_EXTENSION); ?>" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $loginSettings['site_icon']); ?>">
+    <link rel="shortcut icon" href="<?php echo htmlspecialchars(siteBaseUrl() . '/' . $loginSettings['site_icon']); ?>">
+    <?php endif; ?>
     <title>管理员登录</title>
     <link rel="stylesheet" href="../style.css">
 </head>
