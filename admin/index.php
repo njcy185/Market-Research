@@ -8,8 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
     $id = (int)$_POST['delete_id'];
     $stmt = $pdo->prepare('DELETE FROM survey_responses WHERE id = ?');
     $stmt->execute([$id]);
-    header('Location: ./index.php');
-    exit;
+    redirect('admin/index');
 }
 
 // 统计
@@ -48,13 +47,6 @@ $offset = ($page - 1) * $perPage;
 $sql = 'SELECT r.*, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT ' . (int)$perPage . ' OFFSET ' . (int)$offset;
 $stmt = $pdo->query($sql);
 $responses = $stmt->fetchAll();
-
-// 统计
-$ratingStmt = $pdo->query('SELECT rating, COUNT(*) AS count FROM survey_responses GROUP BY rating ORDER BY count DESC');
-$ratingSummary = $ratingStmt->fetchAll();
-
-$budgetStmt = $pdo->query('SELECT budget, COUNT(*) AS count FROM survey_responses GROUP BY budget ORDER BY count DESC');
-$budgetSummary = $budgetStmt->fetchAll();
 
 // 最近5条 — JOIN 获取实际填写的用户信息和问卷名称
 $recentStmt = $pdo->query('SELECT r.id, r.name, r.company, r.industry, r.created_at, r.questionnaire_id, u.username AS user_name FROM survey_responses r LEFT JOIN questionnaire_assignments qa ON r.assignment_id = qa.id LEFT JOIN site_users u ON qa.user_id = u.id ORDER BY r.created_at DESC LIMIT 5');
@@ -112,15 +104,15 @@ require __DIR__ . '/sidebar.php';
         <div class="dashboard-card">
             <div class="card-header">
                 <h3>📋 当前问卷</h3>
-                <a href="questionnaires.php" class="card-link">管理</a>
+                <a href="<?php echo url('admin/questionnaires'); ?>" class="card-link">管理</a>
             </div>
             <div class="card-body">
                 <p class="current-qnr"><?php echo htmlspecialchars($activeQnrTitle); ?></p>
                 <p class="current-qnr-sub">已收到 <?php echo $totalCount; ?> 份提交，今日 <?php echo $todayCount; ?> 份</p>
                 <div class="current-qnr-actions">
-                    <a href="../index.php" target="_blank" class="card-link">👁 预览前端</a>
-                    <a href="admin_export.php?format=excel" class="card-link card-link-outline">📊 导出 Excel</a>
-                    <a href="admin_charts.php" class="card-link card-link-outline">📈 数据分析</a>
+                    <a href="<?php echo url('index'); ?>" target="_blank" class="card-link">👁 预览前端</a>
+                    <a href="<?php echo url('admin/admin_export', ['format' => 'excel']); ?>" class="card-link card-link-outline">📊 导出 Excel</a>
+                    <a href="<?php echo url('admin/admin_charts'); ?>" class="card-link card-link-outline">📈 数据分析</a>
                 </div>
             </div>
         </div>
@@ -174,35 +166,19 @@ require __DIR__ . '/sidebar.php';
             <div class="export-group">
                 <button type="button" class="action-link dropdown-toggle" style="background:linear-gradient(135deg, #1a73e8, #1557b0);color:#fff;font-weight:600;">📤 导出数据</button>
                 <div class="dropdown-menu">
-                    <a href="admin_export.php?format=html" class="dropdown-item">🌐 在线预览</a>
+                    <a href="<?php echo url('admin/admin_export', ['format' => 'html']); ?>" class="dropdown-item">🌐 在线预览</a>
                     <div class="dropdown-divider"></div>
-                    <a href="admin_export.php?format=csv" class="dropdown-item">📄 导出 CSV</a>
-                    <a href="admin_export.php?format=excel" class="dropdown-item">📊 导出 .xlsx</a>
-                    <a href="admin_export.php?format=json" class="dropdown-item">📋 导出 JSON</a>
+                    <a href="<?php echo url('admin/admin_export', ['format' => 'csv']); ?>" class="dropdown-item">📄 导出 CSV</a>
+                    <a href="<?php echo url('admin/admin_export', ['format' => 'excel']); ?>" class="dropdown-item">📊 导出 .xlsx</a>
+                    <a href="<?php echo url('admin/admin_export', ['format' => 'json']); ?>" class="dropdown-item">📋 导出 JSON</a>
                     <div class="dropdown-divider"></div>
-                    <a href="admin_export_attachments.php" class="dropdown-item">📎 导出附件</a>
+                    <a href="<?php echo url('admin/admin_export_attachments'); ?>" class="dropdown-item">📎 导出附件</a>
                 </div>
             </div>
-            <a href="admin_charts.php" class="action-link">📈 数据分析</a>
+            <a href="<?php echo url('admin/admin_charts'); ?>" class="action-link">📈 数据分析</a>
         </div>
     </div>
     <div class="card-body">
-        <!-- 统计摘要 -->
-        <div class="stats-mini-row">
-            <div class="stats-mini">
-                <span class="stats-mini-label">关注点分布：</span>
-                <?php foreach ($ratingSummary as $item): ?>
-                    <span class="tag"><?php echo htmlspecialchars($item['rating'] ?: '未选择'); ?> <?php echo $item['count']; ?></span>
-                <?php endforeach; ?>
-            </div>
-            <div class="stats-mini">
-                <span class="stats-mini-label">预算分布：</span>
-                <?php foreach ($budgetSummary as $item): ?>
-                    <span class="tag"><?php echo htmlspecialchars($item['budget'] ?: '未选择'); ?> <?php echo $item['count']; ?></span>
-                <?php endforeach; ?>
-            </div>
-        </div>
-
         <!-- 数据卡片列表 -->
         <?php if (empty($responses)): ?>
             <div class="data-empty-state">
@@ -248,9 +224,9 @@ require __DIR__ . '/sidebar.php';
                             <span class="status-badge status-badge-sm <?php echo getResponseStatusClass($rowStatus); ?>"><?php echo getResponseStatusLabel($rowStatus); ?></span>
                             <span class="data-card-time"><?php echo date('m-d H:i', strtotime($row['created_at'])); ?></span>
                             <div class="data-card-actions" onclick="event.stopPropagation()">
-                                <a href="admin_response_detail.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-view" title="查看详情">👁</a>
-                                <a href="admin_edit.php?id=<?php echo $row['id']; ?>" class="data-card-btn data-card-btn-edit" title="编辑">✏️</a>
-                                <form method="post" action="./index.php" onsubmit="return confirm('确定删除？');" style="display:inline;">
+                                <a href="<?php echo url('admin/admin_response_detail', ['id' => $row['id']]); ?>" class="data-card-btn data-card-btn-view" title="查看详情">👁</a>
+                                <a href="<?php echo url('admin/admin_edit', ['id' => $row['id']]); ?>" class="data-card-btn data-card-btn-edit" title="编辑">✏️</a>
+                                <form method="post" action="<?php echo url('admin/index'); ?>" onsubmit="return confirm('确定删除？');" style="display:inline;">
                                     <?php echo csrfField(); ?>
                                     <input type="hidden" name="delete_id" value="<?php echo $row['id']; ?>">
                                     <button type="submit" class="data-card-btn data-card-btn-del" title="删除">🗑</button>
@@ -297,7 +273,7 @@ require __DIR__ . '/sidebar.php';
         <?php if ($totalPages > 1): ?>
             <div class="pagination">
                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="./index.php?page=<?php echo $i; ?>" class="page-item <?php echo $i === $page ? 'active' : ''; ?>"><?php echo $i; ?></a>
+                    <a href="<?php echo url('admin/index', ['page' => $i]); ?>" class="page-item <?php echo $i === $page ? 'active' : ''; ?>"><?php echo $i; ?></a>
                 <?php endfor; ?>
             </div>
         <?php endif; ?>

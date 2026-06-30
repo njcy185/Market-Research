@@ -1,3 +1,3 @@
 <?php
-header('Location: user/login.php');
-exit;
+require_once __DIR__ . '/config.php';
+redirect('user/login');

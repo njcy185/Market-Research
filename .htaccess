@@ -1,0 +1,54 @@
+# ============================================
+# 全站伪静态 URL 重写规则
+# ============================================
+RewriteEngine On
+
+# 强制 HTTPS (生产环境启用)
+# RewriteCond %{HTTPS} off
+# RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+# ============== 后台管理路由 ==============
+RewriteRule ^admin/?$                  admin/index.php [L,QSA]
+RewriteRule ^admin/login/?$            admin/admin_login.php [L,QSA]
+RewriteRule ^admin/logout/?$           admin/admin_logout.php [L,QSA]
+RewriteRule ^admin/dashboard/?$        admin/index.php [L,QSA]
+RewriteRule ^admin/questionnaires/?$   admin/questionnaires.php [L,QSA]
+RewriteRule ^admin/questionnaire/(\d+)/?$      admin/questionnaire_edit.php?id=$1 [L,QSA]
+RewriteRule ^admin/questionnaire/(\d+)/assign/?$   admin/questionnaire_assign.php?id=$1 [L,QSA]
+RewriteRule ^admin/questionnaire/(\d+)/attachments/?$ admin/questionnaire_attachments.php?id=$1 [L,QSA]
+RewriteRule ^admin/analysis/?$         admin/admin_analysis.php [L,QSA]
+RewriteRule ^admin/audit/?$            admin/admin_analysis.php [L,QSA]
+RewriteRule ^admin/charts/?$           admin/admin_charts.php [L,QSA]
+RewriteRule ^admin/users/?$            admin/admin_users.php [L,QSA]
+RewriteRule ^admin/settings/?$         admin/admin_site_settings.php [L,QSA]
+RewriteRule ^admin/export/?$           admin/admin_export.php [L,QSA]
+RewriteRule ^admin/export-attachments/?$ admin/admin_export_attachments.php [L,QSA]
+RewriteRule ^admin/excel/?$            admin/admin_excel.php [L,QSA]
+RewriteRule ^admin/response/(\d+)/?$   admin/admin_response_detail.php?id=$1 [L,QSA]
+RewriteRule ^admin/edit/(\d+)/?$       admin/admin_edit.php?id=$1 [L,QSA]
+
+# ============== 前台路由 ==============
+RewriteRule ^login/?$                  user/login.php [L,QSA]
+RewriteRule ^logout/?$                 user/logout.php [L,QSA]
+RewriteRule ^user/?$                   user/index.php [L,QSA]
+RewriteRule ^user/login/?$             user/login.php [L,QSA]
+RewriteRule ^user/logout/?$            user/logout.php [L,QSA]
+RewriteRule ^submit/?$                 submit.php [L,QSA]
+RewriteRule ^save-draft/?$             save_draft.php [L,QSA]
+RewriteRule ^attachment/(\d+)/?$       view_attachment.php?id=$1 [L,QSA]
+
+# 首页
+RewriteRule ^index/?$                  index.php [L,QSA]
+
+# ============== 安全规则 ==============
+# 禁止直接访问敏感文件
+<FilesMatch "\.(sql|log|env)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# 禁止目录列表
+Options -Indexes
+
+# 禁止访问 .git
+RedirectMatch 404 /\.git

@@ -39,7 +39,7 @@ $settings = getSiteSettings($pdo);
                     <div class="header-user">
                         <span class="header-user-avatar"><?php echo htmlspecialchars(mb_substr($username, 0, 1)); ?></span>
                         <span class="header-user-name"><?php echo htmlspecialchars($username); ?></span>
-                        <a href="logout.php" class="header-logout-btn" title="退出登录">退出</a>
+                        <a href="<?php echo url('user/logout'); ?>" class="header-logout-btn" title="退出登录">退出</a>
                     </div>
                 </div>
                 <p class="header-subtitle">欢迎回来，管理您的问卷与记录</p>
@@ -99,19 +99,19 @@ $settings = getSiteSettings($pdo);
                         $actionLabel = '已关闭';
                         $actionClass = 'assignment-action-closed';
                     } elseif ($itemMainStatus === 'approved') {
-                        $actionHref = '../index.php?assignment_id=' . $asgn['id'];
+                        $actionHref = url('index', ['assignment_id' => $asgn['id']]);
                         $actionLabel = '查看';
                         $actionClass = 'assignment-action-view';
                     } elseif ($itemMainStatus === 'returned') {
-                        $actionHref = '../index.php?assignment_id=' . $asgn['id'];
+                        $actionHref = url('index', ['assignment_id' => $asgn['id']]);
                         $actionLabel = '重新填写';
                         $actionClass = 'assignment-action-edit';
                     } elseif ($itemMainStatus === 'submitted' || $itemMainStatus === 'reviewing') {
-                        $actionHref = '../index.php?assignment_id=' . $asgn['id'];
+                        $actionHref = url('index', ['assignment_id' => $asgn['id']]);
                         $actionLabel = '查看/修改';
                         $actionClass = 'assignment-action-edit';
                     } else {
-                        $actionHref = '../index.php?assignment_id=' . $asgn['id'];
+                        $actionHref = url('index', ['assignment_id' => $asgn['id']]);
                         $actionLabel = '去填写';
                         $actionClass = 'assignment-action-go';
                     }
@@ -142,8 +142,8 @@ $settings = getSiteSettings($pdo);
 
         <!-- ==================== 底部导航 ==================== -->
         <div class="uc-bottom-nav">
-            <a href="../index.php" class="uc-nav-btn">返回问卷首页</a>
-            <a href="logout.php" class="uc-nav-btn uc-nav-logout">退出登录</a>
+            <a href="<?php echo url('index'); ?>" class="uc-nav-btn">返回问卷首页</a>
+            <a href="<?php echo url('user/logout'); ?>" class="uc-nav-btn uc-nav-logout">退出登录</a>
         </div>
 
         <footer class="site-footer">

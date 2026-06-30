@@ -4811,3 +4811,415 @@ a.stat-card:hover {
         grid-template-columns: 1fr;
     }
 }
+
+/* ==============================
+   网站设置页 - 系统信息面板
+   ============================== */
+
+/* 头部操作按钮 */
+.sys-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sys-expand-all-btn {
+    padding: 5px 12px;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    background: #f8f9fb;
+    color: #666;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.sys-expand-all-btn:hover {
+    background: #e8f0fe;
+    border-color: #c5d9f7;
+    color: #1a73e8;
+}
+
+/* ====== 健康评分仪表盘 ====== */
+.sys-health-gauge {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    background: linear-gradient(135deg, #fafbfc 0%, #f0f4f8 100%);
+    border-radius: 14px;
+    border: 1px solid #eef0f3;
+}
+
+.sys-gauge-ring {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    flex-shrink: 0;
+}
+
+.sys-gauge-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.sys-gauge-arc {
+    transition: stroke-dasharray 0.8s ease;
+}
+
+.sys-gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.sys-gauge-score {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -1px;
+}
+
+.sys-gauge-unit {
+    font-size: 11px;
+    color: #999;
+    font-weight: 500;
+    margin-top: 2px;
+}
+
+.sys-gauge-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.sys-gauge-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #333;
+    margin-bottom: 8px;
+}
+
+.sys-gauge-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+}
+
+.sys-gauge-ok {
+    color: #1e7e34;
+    font-weight: 600;
+}
+
+.sys-gauge-fail {
+    color: #c5221f;
+    font-weight: 600;
+}
+
+/* ====== 分类面板 ====== */
+.sys-info-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sys-info-section {
+    border: 1px solid #eef0f3;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.sys-info-section:hover {
+    border-color: #dde1e6;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+}
+
+.sys-info-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    background: #fafbfc;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+    border-bottom: 1px solid transparent;
+}
+
+.sys-info-section-title:hover {
+    background: #f0f4f8;
+}
+
+.sys-section-arrow {
+    font-size: 9px;
+    color: #bbb;
+    width: 12px;
+    text-align: center;
+    flex-shrink: 0;
+    transition: color 0.2s;
+}
+
+.sys-section-icon {
+    font-size: 15px;
+    flex-shrink: 0;
+}
+
+.sys-section-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+    flex: 1;
+}
+
+.sys-section-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.sys-badge-ok {
+    background: #e6f4ea;
+    color: #1e7e34;
+}
+
+.sys-badge-warn {
+    background: #fce8e6;
+    color: #c5221f;
+}
+
+/* ====== 条目行 ====== */
+.sys-info-items {
+    display: flex;
+    flex-direction: column;
+}
+
+.sys-info-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    gap: 12px;
+    transition: background 0.15s;
+    border-bottom: 1px solid #f5f5f7;
+}
+
+.sys-info-item:last-child {
+    border-bottom: none;
+}
+
+.sys-info-item:hover {
+    background: #fafcfd;
+}
+
+.sys-info-item-warn {
+    background: #fffcf5;
+}
+
+.sys-info-item-warn:hover {
+    background: #fff9eb;
+}
+
+.sys-info-item-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sys-info-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.dot-ok {
+    background: #34a853;
+    box-shadow: 0 0 0 3px rgba(52,168,83,0.15);
+}
+
+.dot-warn {
+    background: #ea4335;
+    box-shadow: 0 0 0 3px rgba(234,67,53,0.15);
+    animation: dotPulse 2s ease infinite;
+}
+
+@keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(234,67,53,0.15); }
+    50% { box-shadow: 0 0 0 6px rgba(234,67,53,0.06); }
+}
+
+.sys-info-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+    white-space: nowrap;
+}
+
+.sys-info-item-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.sys-info-value {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 10px;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+}
+
+.sys-info-value-ok {
+    color: #1e8e3e;
+    background: #e6f4ea;
+}
+
+.sys-info-value-warn {
+    color: #c5221f;
+    background: #fce8e6;
+}
+
+.sys-info-hint {
+    font-size: 11px;
+    color: #b0b8c1;
+    white-space: nowrap;
+}
+
+/* ====== 状态栏 ====== */
+.sys-info-status-bar {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.sys-status-icon {
+    font-size: 16px;
+}
+
+.sys-status-ok {
+    background: #e6f4ea;
+    color: #1e7e34;
+    border: 1px solid #ceead6;
+}
+
+.sys-status-warn {
+    background: #fef7e0;
+    color: #92600e;
+    border: 1px solid #feefc3;
+}
+
+.sys-status-warn strong {
+    color: #c5221f;
+}
+
+/* ====== 响应式 ====== */
+@media (max-width: 768px) {
+    .sys-health-gauge {
+        flex-direction: column;
+        text-align: center;
+        gap: 14px;
+    }
+    .sys-gauge-ring {
+        width: 80px;
+        height: 80px;
+    }
+    .sys-gauge-score {
+        font-size: 24px;
+    }
+    .sys-gauge-stats {
+        justify-content: center;
+    }
+    .sys-info-item {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .sys-info-item-right {
+        margin-left: 18px;
+    }
+    .sys-info-hint {
+        display: none;
+    }
+}
+
+/* 旧版 settings-info 样式（保留兼容） */
+.settings-info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+}
+
+.settings-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 13px;
+}
+
+.settings-info-item:last-child,
+.settings-info-item:nth-last-child(2):nth-child(odd) {
+    border-bottom: none;
+}
+
+.settings-info-label {
+    color: #888;
+    font-weight: 500;
+}
+
+.settings-info-value {
+    color: #333;
+    font-weight: 600;
+}
+
+.settings-quick-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.settings-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: #f5f7fa;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+    transition: background 0.2s, transform 0.15s;
+    border: 1px solid #eef0f3;
+}
+
+.settings-action-btn:hover {
+    background: #e8f0fe;
+    color: #1a73e8;
+    border-color: #c5d9f7;
+    transform: translateY(-1px);
+}
+
+.required-mark {
+    color: #e53935;
+    font-weight: 700;
+}

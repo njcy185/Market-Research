@@ -15,8 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['site_username'] = $username;
         $user = getSiteUserByUsername($pdo, $username);
         $_SESSION['site_user_id'] = $user ? $user['id'] : 0;
-        header('Location: index.php');
-        exit;
+        redirect('user/index');
     } else {
         $error = '用户名或密码错误';
     }

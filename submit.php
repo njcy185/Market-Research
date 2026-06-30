@@ -2,8 +2,7 @@
 require_once __DIR__ . '/config.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
-    exit;
+    redirect('index');
 }
 
 $errors = [];
@@ -211,7 +210,7 @@ foreach ($questions as $q) {
 if (!empty($errors)) {
     echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><ul>';
     foreach ($errors as $e) echo '<li>' . htmlspecialchars($e) . '</li>';
-    echo '</ul><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
+    echo '</ul><a href="' . url('index') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
     exit;
 }
 
@@ -236,22 +235,22 @@ if ($questionnaireId > 0 && $assignmentId === 0) {
 
     if ($chkQnr && empty($chkQnr['is_active'])) {
         // 问卷已关闭
-        echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>该问卷已被管理员关闭，无法提交。</p><a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
+        echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>该问卷已被管理员关闭，无法提交。</p><a href="' . url('user/index') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
         exit;
     }
 
     if ($chkQnr && !empty($chkQnr['is_active'])) {
         // 问卷启用了但用户无有效分配，可能是：未登录 / 已提交过 / 未被分配
         if (!isSiteUserLogged()) {
-            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>请先登录后再提交问卷。</p><a href="user/login.php" class="submit-btn" style="display:inline-block;text-decoration:none;">前往登录</a></div></div></body></html>';
+            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>请先登录后再提交问卷。</p><a href="' . url('user/login') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">前往登录</a></div></div></body></html>';
         } else {
-            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>您没有有效的问卷提交权限，可能原因：<br>1. 该问卷未分配给您<br>2. 您已提交过该问卷</p><a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
+            echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>您没有有效的问卷提交权限，可能原因：<br>1. 该问卷未分配给您<br>2. 您已提交过该问卷</p><a href="' . url('user/index') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a></div></div></body></html>';
         }
         exit;
     }
 
     // 问卷不存在
-    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>问卷不存在。</p><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回首页</a></div></div></body></html>';
+    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>问卷不存在。</p><a href="' . url('index') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">返回首页</a></div></div></body></html>';
     exit;
 }
 
@@ -524,7 +523,7 @@ try {
     $logMsg .= "---\n";
     @file_put_contents($logDir . '/submit_error.log', $logMsg, FILE_APPEND);
 
-    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>系统错误，请稍后再试。如问题持续，请联系管理员。</p><a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
+    echo '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>提交失败</title><link rel="stylesheet" href="style.css"></head><body><div class="page-wrap"><div class="error-box"><h2>提交失败</h2><p>系统错误，请稍后再试。如问题持续，请联系管理员。</p><a href="' . url('index') . '" class="submit-btn" style="display:inline-block;text-decoration:none;">返回重新填写</a></div></div></body></html>';
     exit;
 }
 
@@ -543,7 +542,7 @@ try {
             <div class="success-icon">&#10003;</div>
             <h2>提交成功</h2>
             <p>感谢您的参与！我们的工作人员将在24小时内审核完成。</p>
-            <a href="index.php" class="submit-btn" style="display:inline-block;text-decoration:none;margin-top:20px;">返回首页</a>
+            <a href="<?php echo url('index'); ?>" class="submit-btn" style="display:inline-block;text-decoration:none;margin-top:20px;">返回首页</a>
         </div>
     </div>
 </body>

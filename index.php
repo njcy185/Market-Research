@@ -31,8 +31,7 @@
         }
 
         if ($isLoggedIn && !$currentAssignment) {
-            header('Location: user/index.php');
-            exit;
+            redirect('user/index');
         }
 
         // 检测已存在的回答记录（用于状态判断）
@@ -97,7 +96,7 @@
                 </div>
             </div>
             <div style="text-align:center;margin-top:20px;">
-                <a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a>
+                <a href="<?php echo url('user/index'); ?>" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a>
             </div>
         <?php endif; ?>
 
@@ -183,13 +182,13 @@
             <?php endif; ?>
 
             <div style="text-align:center;margin-top:20px;">
-                <a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a>
+                <a href="<?php echo url('user/index'); ?>" class="submit-btn" style="display:inline-block;text-decoration:none;">返回用户中心</a>
             </div>
 
         <?php else: ?>
             <?php if ($existingResponse && in_array($responseStatus, ['returned', 'submitted', 'reviewing'])): ?>
             <div style="text-align:center;margin-bottom:20px;">
-                <a href="user/index.php" class="submit-btn" style="display:inline-block;text-decoration:none;background:#6c757d;">返回用户中心</a>
+                <a href="<?php echo url('user/index'); ?>" class="submit-btn" style="display:inline-block;text-decoration:none;background:#6c757d;">返回用户中心</a>
             </div>
             <?php endif; ?>
             <?php if ($existingResponse && $responseStatus === 'returned'): ?>

@@ -96,12 +96,14 @@ CREATE TABLE IF NOT EXISTS `survey_attachments` (
 CREATE TABLE IF NOT EXISTS `site_settings` (
     `id` TINYINT PRIMARY KEY,
     `site_title` VARCHAR(255) NOT NULL DEFAULT '市场调研系统',
+    `site_description` VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'SEO网站描述',
     `footer_record` VARCHAR(255) NOT NULL DEFAULT '',
-    `copyright` VARCHAR(255) NOT NULL DEFAULT ''
+    `copyright` VARCHAR(255) NOT NULL DEFAULT '',
+    `closed_message` TEXT DEFAULT NULL COMMENT '问卷关闭提示语'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT IGNORE INTO `site_settings` (`id`, `site_title`, `footer_record`, `copyright`)
-VALUES (1, '市场调研系统', '京ICP备00000000号', '© 2026 版权所有');
+INSERT IGNORE INTO `site_settings` (`id`, `site_title`, `site_description`, `footer_record`, `copyright`)
+VALUES (1, '市场调研系统', '', '京ICP备00000000号', '© 2026 版权所有');
 
 -- ============================================
 -- 7. 前台用户表

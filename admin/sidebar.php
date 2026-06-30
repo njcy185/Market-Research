@@ -7,12 +7,12 @@ $currentPage = $currentPage ?? '';
 $pageTitle = $pageTitle ?? '管理后台';
 
 $menuItems = [
-    'dashboard'      => ['name' => '仪表盘',   'icon' => '📊', 'url' => 'index.php'],
-    'questionnaires' => ['name' => '问卷管理', 'icon' => '📋', 'url' => 'questionnaires.php'],
-    'analysis'       => ['name' => '问卷审核', 'icon' => '🔍', 'url' => 'admin_analysis.php'],
-    'users'          => ['name' => '用户管理', 'icon' => '👤', 'url' => 'admin_users.php'],
-    'charts'         => ['name' => '数据分析', 'icon' => '📈', 'url' => 'admin_charts.php'],
-    'settings'       => ['name' => '网站设置', 'icon' => '🔧', 'url' => 'admin_site_settings.php'],
+    'dashboard'      => ['name' => '仪表盘',   'icon' => '📊', 'url' => url('admin/index')],
+    'questionnaires' => ['name' => '问卷管理', 'icon' => '📋', 'url' => url('admin/questionnaires')],
+    'analysis'       => ['name' => '问卷审核', 'icon' => '🔍', 'url' => url('admin/admin_analysis')],
+    'users'          => ['name' => '用户管理', 'icon' => '👤', 'url' => url('admin/admin_users')],
+    'charts'         => ['name' => '数据分析', 'icon' => '📈', 'url' => url('admin/admin_charts')],
+    'settings'       => ['name' => '网站设置', 'icon' => '⚙️', 'url' => url('admin/admin_site_settings')],
 ];
 ?><!DOCTYPE html>
 <html lang="zh-CN">

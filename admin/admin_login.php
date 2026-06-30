@@ -18,8 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_regenerate_id(true);
             $_SESSION['admin_logged'] = true;
             $_SESSION['admin_username'] = $username;
-            header('Location: index.php');
-            exit;
+            redirect('admin/index');
         } else {
             $error = '用户名或密码错误';
         }

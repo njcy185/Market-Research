@@ -4,6 +4,10 @@ session_start();
 // 项目根目录
 define('PROJECT_ROOT', dirname(__DIR__));
 
+// ==============================
+// 数据库配置
+// ==============================
+
 $DB_HOST = '127.0.0.1';
 $DB_NAME = 'market_survey';
 $DB_USER = 'root';
@@ -35,26 +39,31 @@ function getSiteSettings(PDO $pdo): array
     $stmt->execute();
     $row = $stmt->fetch();
     return $row ?: [
-        'site_title'    => '市场调研系统',
-        'footer_record' => '',
-        'copyright'     => '',
+        'site_title'       => '市场调研系统',
+        'site_description' => '',
+        'footer_record'    => '',
+        'copyright'        => '',
+        'closed_message'   => '',
     ];
 }
 
 function saveSiteSettings(PDO $pdo, array $data): void
 {
+    $cols = ['site_title', 'site_description', 'footer_record', 'copyright', 'closed_message'];
+    $values = [];
+    $setParts = [];
+    foreach ($cols as $c) {
+        $values[] = $data[$c] ?? '';
+        $setParts[] = "$c = VALUES($c)";
+    }
+    $placeholders = implode(', ', array_fill(0, count($cols), '?'));
+
     $stmt = $pdo->prepare(
-        'INSERT INTO site_settings (id, site_title, footer_record, copyright)
-         VALUES (1, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE site_title = VALUES(site_title),
-                                 footer_record = VALUES(footer_record),
-                                 copyright = VALUES(copyright)'
+        "INSERT INTO site_settings (id, " . implode(', ', $cols) . ")
+         VALUES (1, $placeholders)
+         ON DUPLICATE KEY UPDATE " . implode(', ', $setParts)
     );
-    $stmt->execute([
-        $data['site_title'] ?? '市场调研系统',
-        $data['footer_record'] ?? '',
-        $data['copyright'] ?? '',
-    ]);
+    $stmt->execute($values);
 }
 
 // ==============================
@@ -231,8 +240,7 @@ function isAdmin(): bool
 function requireAdmin(): void
 {
     if (!isAdmin()) {
-        header('Location: admin_login.php');
-        exit;
+        redirect('admin/admin_login');
     }
 }
 
@@ -248,8 +256,7 @@ function isSiteUserLogged(): bool
 function requireSiteUserLogin(): void
 {
     if (!isSiteUserLogged()) {
-        header('Location: /user/login.php');
-        exit;
+        redirect('user/login');
     }
 }
 
@@ -692,6 +699,96 @@ function buildQueryString(array $params, array $exclude = []): string
         return !in_array($key, $exclude, true);
     }, ARRAY_FILTER_USE_KEY);
     return http_build_query($filtered);
+}
+
+// ==============================
+// 伪静态 URL 生成
+// ==============================
+
+/**
+ * 路由表：内部路径 → 伪静态 URL
+ */
+function getUrlMap(): array
+{
+    return [
+        '' => '/',
+        'index' => '/',
+        'login' => '/login',
+        'logout' => '/logout',
+
+        'user/index'   => '/user',
+        'user/login'   => '/user/login',
+        'user/logout'  => '/user/logout',
+
+        'submit'       => '/submit',
+        'save_draft'   => '/save-draft',
+
+        'admin/index'                      => '/admin',
+        'admin/admin_login'                => '/admin/login',
+        'admin/admin_logout'               => '/admin/logout',
+        'admin/questionnaires'             => '/admin/questionnaires',
+        'admin/questionnaire_edit'         => '/admin/questionnaire/',
+        'admin/questionnaire_assign'       => '/admin/questionnaire/:id/assign',
+        'admin/questionnaire_attachments'  => '/admin/questionnaire/:id/attachments',
+        'admin/admin_analysis'             => '/admin/analysis',
+        'admin/admin_charts'               => '/admin/charts',
+        'admin/admin_users'                => '/admin/users',
+        'admin/admin_site_settings'        => '/admin/settings',
+        'admin/admin_export'               => '/admin/export',
+        'admin/admin_export_attachments'   => '/admin/export-attachments',
+        'admin/admin_excel'                => '/admin/excel',
+        'admin/admin_response_detail'      => '/admin/response/',
+        'admin/admin_edit'                 => '/admin/edit/',
+    ];
+}
+
+/**
+ * 生成伪静态 URL
+ * @param string $internalPath  内部路径，如 'admin/questionnaires'
+ * @param array  $params        查询参数，如 ['id' => 5, 'page' => 2]
+ * @return string 伪静态 URL
+ */
+function url(string $internalPath = '', array $params = []): string
+{
+    $map = getUrlMap();
+
+    if (isset($map[$internalPath])) {
+        $cleanUrl = $map[$internalPath];
+
+        // 处理带 ID 的路由占位符 (如 '/admin/questionnaire/:id/assign')
+        if (strpos($cleanUrl, ':id') !== false && isset($params['id'])) {
+            $cleanUrl = str_replace(':id', (int)$params['id'], $cleanUrl);
+            unset($params['id']);
+        }
+
+        if ($params) {
+            $cleanUrl .= '?' . http_build_query($params);
+        }
+        return $cleanUrl;
+    }
+
+    // 未匹配时回退为 .php 路径
+    $query = $params ? '?' . http_build_query($params) : '';
+    return '/' . ltrim($internalPath, '/') . $query;
+}
+
+/**
+ * 获取站点基本 URL（不带尾部斜杠）
+ */
+function siteBaseUrl(): string
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    return $scheme . '://' . $host;
+}
+
+/**
+ * 跳转到指定内部路径
+ */
+function redirect(string $internalPath = '', array $params = []): void
+{
+    header('Location: ' . url($internalPath, $params));
+    exit;
 }
 
 // ==============================
