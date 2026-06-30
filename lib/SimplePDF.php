@@ -253,7 +253,8 @@ class SimplePDF
     public function outputPDF(): string
     {
         $this->objectCount = 0;
-        $this->objects = '';
+        // PDF 文件必须以此签名开头，否则阅读器会拒绝打开
+        $this->objects = "%PDF-1.4\n";
         $this->objectOffsets = [];
 
         // 1: Catalog
@@ -314,7 +315,7 @@ class SimplePDF
         // Trailer
         $this->objects .= "trailer\n";
         $this->objects .= "<< /Size " . ($this->objectCount + 1) . " /Root {$catId} 0 R >>\n";
-        $this->objects .= "startxref\n{$xrefOffset}\n%%EOF";
+        $this->objects .= "startxref\n{$xrefOffset}\n%%EOF\n";
 
         return $this->objects;
     }
@@ -322,12 +323,13 @@ class SimplePDF
     private function newObj(): int
     {
         $this->objectCount++;
-        $this->objectOffsets[$this->objectCount] = strlen($this->objects);
         return $this->objectCount;
     }
 
     private function writeObj(int $id, string $data): void
     {
+        // 在写入对象前记录其真实偏移量（解决 xref 表全部指向同一位置的问题）
+        $this->objectOffsets[$id] = strlen($this->objects);
         $this->objects .= "{$id} 0 obj\n{$data}\nendobj\n";
     }
 }

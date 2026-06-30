@@ -323,6 +323,15 @@ function generateSignaturePDF(PDO $pdo, string $agreementText, string $signature
 
         return $pdfPath;
     } catch (\Throwable $e) {
+        // 记录 PDF 生成失败日志
+        $logDir = PROJECT_ROOT . '/uploads/logs';
+        if (!is_dir($logDir)) @mkdir($logDir, 0755, true);
+        $logMsg = '[' . date('Y-m-d H:i:s') . '] PDF 生成失败: ' . $e->getMessage() . "\n";
+        $logMsg .= 'File: ' . $e->getFile() . ':' . $e->getLine() . "\n";
+        $logMsg .= 'ResponseID: ' . $responseId . ', QuestionID: ' . $questionId . "\n";
+        $logMsg .= 'Trace: ' . $e->getTraceAsString() . "\n---\n";
+        @file_put_contents($logDir . '/pdf_error.log', $logMsg, FILE_APPEND);
+
         // 降级：保存签名图片（不中断提交流程）
         $fallbackDir = $outputDir . '/signatures';
         if (!is_dir($fallbackDir)) @mkdir($fallbackDir, 0755, true);

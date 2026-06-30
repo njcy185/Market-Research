@@ -61,6 +61,15 @@ if (!empty($row['questionnaire_id'])) {
 // 获取附件
 $attachments = getAttachmentsByResponseId($pdo, $id);
 
+// 构建签字PDF附件索引（field_name = 'q_X_pdf' → attachment记录）
+$signaturePdfAttachments = [];
+foreach ($attachments as $att) {
+    $fn = $att['field_name'] ?? '';
+    if (preg_match('/^q_(\d+)_pdf$/', $fn, $m)) {
+        $signaturePdfAttachments['q_' . $m[1]] = $att;
+    }
+}
+
 // 解析 extra_data
 $extraData = !empty($row['extra_data']) ? json_decode($row['extra_data'], true) : [];
 
@@ -201,6 +210,9 @@ require __DIR__ . '/sidebar.php';
                     <div class="rq-value">
                         <?php if ($isSignature && !empty($value)): ?>
                             <span class="rq-sig-indicator">✍️ <?php echo $displayValue; ?></span>
+                            <?php if (isset($signaturePdfAttachments[$key])): ?>
+                                <a href="../view_attachment.php?id=<?php echo $signaturePdfAttachments[$key]['id']; ?>" class="rq-pdf-download" title="下载签署协议PDF">📄 下载签署协议</a>
+                            <?php endif; ?>
                         <?php elseif ($isAgreement): ?>
                             <span class="rq-agreement-indicator"><?php echo $displayValue ?: '<em>未同意</em>'; ?></span>
                         <?php else: ?>
